@@ -87,4 +87,11 @@
       { timeout: 10000 }
     );
   });
+
+  // Other "use my location" triggers on the page (the home page card) run the same lookup.
+  document.querySelectorAll('[data-use-my-location]').forEach(function (trigger) {
+    trigger.addEventListener('click', function () {
+      myLocation.click();
+    });
+  });
 })();
