@@ -22,6 +22,7 @@
   const details = document.getElementById('meteogramDetails');
   const chart = document.getElementById('meteogramChart');
   const missingNote = document.getElementById('meteogramMissing');
+  const trendSelect = document.getElementById('meteogramTrend');
 
   const DEFAULT_RANGE_HOURS = 72;
   const PANEL_HEIGHT = 170;
@@ -66,6 +67,8 @@
   };
 
   let current = null; // { x: [...local times], hours: [...] } of the drawn run
+  let currentData = null; // the API payload of the drawn run
+  let trendRuns = []; // payloads of earlier runs drawn over it, newest first
 
   // ---- small helpers -------------------------------------------------------
 
@@ -614,6 +617,7 @@
         bgcolor: 'rgba(0,0,0,0)',
         font: { size: 11 },
         title: { text: `<b>${panel.title}</b>`, font: { size: 12 } },
+        traceorder: 'normal', // one row: legend groups would otherwise each start a row
       };
       axis += 1;
       const primary = axis;
@@ -726,12 +730,165 @@
     });
   }
 
+  // ---- earlier runs (trend) ------------------------------------------------
+
+  // Earlier runs of the same model, drawn faintly over the current run so a shift
+  // between runs stands out. Newest first; older runs are fainter.
+  function addTrend(panels, x, timeZone) {
+    if (!trendRuns.length) {
+      return;
+    }
+    const start = x[0];
+    const temperature = panels.find((panel) => panel.title === 'Temperature');
+    const precipitation = panels.find((panel) => panel.title === 'Precipitation');
+    // One legend entry stands for all earlier runs (and toggles them together); the
+    // runs themselves stay out of the legend and are named in the hover instead.
+    const key = {
+      type: 'scatter',
+      mode: 'lines',
+      name: 'Earlier runs (fainter = older)',
+      x: [null],
+      y: [null],
+      line: { color: '#d62728', width: 1 },
+      opacity: 0.6,
+      legendgroup: 'earlier',
+      hoverinfo: 'skip',
+    };
+    if (temperature) {
+      temperature.traces.push(key);
+    } else if (precipitation && precipitation.secondary) {
+      precipitation.secondary.traces.push({
+        ...key,
+        line: { color: '#17becf', width: 1 },
+      });
+    }
+    trendRuns.forEach((earlier, index) => {
+      const times = localTimes(earlier.times, timeZone);
+      const keep = times.map((t, i) => (t >= start ? i : -1)).filter((i) => i >= 0);
+      const ex = keep.map((i) => times[i]);
+      const label = shortRunLabel(earlier.run);
+      const opacity = 0.75 - (index * 0.5) / Math.max(1, trendRuns.length - 1);
+      const group = { legendgroup: 'earlier', showlegend: false };
+      const surface = earlier.surface || {};
+      if (temperature && hasData(surface.temperature_2m)) {
+        temperature.traces.push({
+          ...line(
+            label,
+            keep.map((i) => surface.temperature_2m[i]),
+            '#d62728',
+            {
+              unit: '°F',
+              line: { width: 1 },
+            }
+          ),
+          x: ex,
+          opacity,
+          ...group,
+        });
+      }
+      if (precipitation && precipitation.secondary && hasData(surface.precipitation)) {
+        // Totals count from the current run's start, so every run covers the same hours.
+        precipitation.secondary.traces.push({
+          ...line(
+            `${label} total`,
+            runningTotal(keep.map((i) => surface.precipitation[i])),
+            '#17becf',
+            { unit: ' in', line: { width: 1 } }
+          ),
+          x: ex,
+          opacity,
+          ...group,
+        });
+      }
+    });
+  }
+
+  let trendRequest = 0;
+
+  async function loadTrend(count) {
+    const request = ++trendRequest;
+    trendRuns = [];
+    updateTrendUrl(count);
+    if (!currentData || !count) {
+      if (currentData) {
+        render(currentData, true);
+      }
+      return;
+    }
+    const base = currentData;
+    showStatus('loading', `Loading ${count} earlier ${base.model} runs.`);
+    try {
+      const listed = await fetch(
+        `${root.dataset.runsUrl}?model=${encodeURIComponent(base.model)}`
+      ).then((response) => response.json());
+      const earlier = (listed.runs || [])
+        .map((run) => run.run)
+        .filter((run) => run < base.run)
+        .slice(0, count);
+      const results = await Promise.allSettled(
+        earlier.map((run) => {
+          const params = new URLSearchParams({
+            latitude: root.dataset.latitude,
+            longitude: root.dataset.longitude,
+            model: base.model,
+            run,
+          });
+          return fetch(`${root.dataset.apiUrl}?${params}`).then((response) =>
+            response.ok ? response.json() : Promise.reject(new Error(response.status))
+          );
+        })
+      );
+      if (request !== trendRequest || currentData !== base) {
+        return;
+      }
+      // A run counts only if it has something to draw: some archived runs are
+      // incomplete (no temperature or precipitation at all).
+      trendRuns = results
+        .filter((outcome) => outcome.status === 'fulfilled')
+        .map((outcome) => outcome.value)
+        .filter(
+          (body) =>
+            body.status === 'success' &&
+            (hasData((body.surface || {}).temperature_2m) ||
+              hasData((body.surface || {}).precipitation))
+        );
+      const missed = earlier.length - trendRuns.length;
+      if (!earlier.length) {
+        showStatus('error', `No earlier ${base.model} runs are listed for this run.`);
+      } else if (missed) {
+        showStatus(
+          'error',
+          `${missed} of ${earlier.length} earlier runs could not be shown ` +
+            '(not archived yet, incomplete or missing in the archive, or rate limited).'
+        );
+      } else {
+        showStatus('');
+      }
+      render(base, true);
+    } catch (err) {
+      if (request === trendRequest) {
+        showStatus('error', 'Earlier runs could not be loaded.');
+      }
+    }
+  }
+
+  function updateTrendUrl(count) {
+    const url = new URL(window.location.href);
+    if (count) {
+      url.searchParams.set('trend', String(count));
+    } else {
+      url.searchParams.delete('trend');
+    }
+    window.history.replaceState(null, '', url);
+  }
+
   // ---- rendering -----------------------------------------------------------
 
-  function render(data) {
+  function render(data, keepRange) {
     const timeZone = data.timezone || 'UTC';
     const x = localTimes(data.times, timeZone);
     const panels = buildPanels(data.surface || {});
+    addTrend(panels, x, timeZone);
     const section = crossSection(data, x);
     if (section) {
       panels.unshift(section);
@@ -767,6 +924,8 @@
       ? `Not provided by ${data.model} for this run: ${missing.join(', ')}.`
       : '';
 
+    const range =
+      keepRange && chart.layout && chart.layout.xaxis && chart.layout.xaxis.range;
     current = { x, hours: data.hours };
     const figure = buildFigure(panels, x);
     result.classList.remove('d-none');
@@ -775,7 +934,11 @@
       displaylogo: false,
       modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d'],
     });
-    setRange(DEFAULT_RANGE_HOURS);
+    if (range) {
+      window.Plotly.relayout(chart, { 'xaxis.range': range });
+    } else {
+      setRange(DEFAULT_RANGE_HOURS);
+    }
   }
 
   // ---- data loading --------------------------------------------------------
@@ -893,12 +1056,19 @@
         throw new Error(message);
       }
       showStatus('');
+      currentData = body;
+      trendRuns = [];
+      trendRequest += 1; // drop any earlier-runs load still in flight
+      trendSelect.value = '0';
       render(body);
       updateUrl(model, body.run);
+      updateTrendUrl(0);
       rememberPlace();
+      return true;
     } catch (err) {
       result.classList.add('d-none');
       showStatus('error', err.message);
+      return false;
     } finally {
       submit.disabled = false;
     }
@@ -915,13 +1085,21 @@
   runSelect.addEventListener('change', () => {
     runText.value = '';
   });
+  trendSelect.addEventListener('change', () => loadTrend(Number(trendSelect.value)));
   document.querySelectorAll('[data-range-hours]').forEach((button) => {
     button.addEventListener('click', () => setRange(Number(button.dataset.rangeHours)));
   });
 
-  loadRuns(modelSelect.value, root.dataset.initialRun).then(() => {
-    if (root.dataset.autoload) {
-      loadMeteogram();
+  // A shared link can ask for earlier runs too (&trend=2 or 4).
+  const initialTrend = new URLSearchParams(window.location.search).get('trend');
+  loadRuns(modelSelect.value, root.dataset.initialRun).then(async () => {
+    if (
+      root.dataset.autoload &&
+      (await loadMeteogram()) &&
+      ['2', '4'].includes(initialTrend)
+    ) {
+      trendSelect.value = initialTrend;
+      loadTrend(Number(initialTrend));
     }
   });
 })();

@@ -81,6 +81,13 @@ class TestMeteogramPage:
         assert 'integrity="sha512-' in html
         assert 'crossorigin="anonymous"' in html
 
+    def test_earlier_runs_are_off_until_chosen(self, client):
+        html = client.get(_url()).content.decode()
+
+        assert 'id="meteogramTrend"' in html
+        assert '<option value="0" selected>Off</option>' in html
+        assert '<option value="4">Last 4</option>' in html
+
     def test_without_a_name_the_coordinates_label_the_place(self, client):
         response = client.get(_url())
 
