@@ -219,22 +219,7 @@
     <script src="{% static 'weather/js/weather.js' %}?v=2"></script>
     <script src="{% static 'weather/js/place_search.js' %}"></script>
 
-    <script>
-      // The Meteogram link opens the last place viewed in this browser (nothing is
-      // stored on the server); without one it goes home to pick a place.
-      (function () {
-        try {
-          const saved = JSON.parse(localStorage.getItem('weather:lastPlace') || 'null');
-          if (!saved || typeof saved.path !== 'string' || !saved.path.startsWith('/weather/')) return;
-          const [path, query] = saved.path.split('?');
-          const link = document.getElementById('navMeteogram');
-          link.href = path + 'meteogram/' + (query ? '?' + query : '');
-          link.title = 'Meteogram for ' + (saved.name || 'the last place');
-        } catch (err) {
-          // Storage unavailable or malformed: keep the link to the home page.
-        }
-      })();
-    </script>
+    <script src="{% static 'weather/js/last_place.js' %}"></script>
 
     {% block extra_js %}{% endblock %}
   </body>

@@ -83,4 +83,4 @@ class TestLinks:
 
         html = response.content.decode()
         assert 'id="navMeteogram"' in html
-        assert "weather:lastPlace" in html
+        assert "weather/js/last_place.js" in html
