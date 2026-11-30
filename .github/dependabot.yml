@@ -4,16 +4,16 @@ version: 2
 # stream that gets closed unmerged. Security updates are separate (repository setting
 # "Dependabot security updates") and still open as soon as an advisory is published.
 updates:
+  # Python: security updates only. pyproject.toml has no lock file, only minimum versions, and CI
+  # and Render install the newest release of everything on every run, so routine version PRs only
+  # raised minimums on paper and changed nothing that was tested or deployed. A limit of 0 turns
+  # those off; Dependabot security updates (a repository setting) still open PRs for advisories.
+  # Revisit if a lock file is added: version PRs would then be real, CI-tested upgrades.
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
       interval: "monthly"
-    open-pull-requests-limit: 5
-    allow:
-      - dependency-type: "all"
-    groups:
-      python-dependencies:
-        patterns: ["*"]
+    open-pull-requests-limit: 0
 
   - package-ecosystem: "npm"
     directory: "/"
