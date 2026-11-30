@@ -206,7 +206,7 @@ class TestModelDetailView:
     def _cache_model_data(model_name, hourly):
         max_days = {"NBM": 11, "ICON": 7, "GEM": 10}[model_name]
         cache.set(
-            f"model_detail:v4:{model_name}:det:30.0:-97.0:days:{max_days}",
+            f"model_detail:v5:{model_name}:det:30.0:-97.0:days:{max_days}",
             {"timezone": "UTC", "hourly": hourly},
         )
 
@@ -262,10 +262,11 @@ class TestModelDetailView:
 
     def test_model_detail_normalizes_parameters(self, client):
         cache.set(
-            "model_detail:v4:ICON:det:30.0:-97.0:days:7",
+            "model_detail:v5:ICON:det:30.0:-97.0:days:7",
             {
                 "timezone": "UTC",
                 "model_source": "cached",
+                "run_time": "2026-08-25T12:00:00+00:00",
                 "hourly": {"time": ["2026-08-25T12:00:00"]},
             },
         )
@@ -294,7 +295,7 @@ class TestModelDetailView:
             "2026-08-26T12:00:00+00:00",
         ]
         cache.set(
-            "model_detail:v4:GEM:det:30.0:-97.0:days:1",
+            "model_detail:v5:GEM:det:30.0:-97.0:days:1",
             {
                 "timezone": "UTC",
                 "hourly": {"time": times, "temperature_2m": [40, 41, 42]},

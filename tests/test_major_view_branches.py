@@ -10,7 +10,7 @@ from django.urls import reverse
 @pytest.mark.django_db
 class TestModelDetailBranches:
     def test_model_detail_uses_cached_model_data(self, client):
-        cache_key = "model_detail:v4:GFS:det:30.0:-97.0:days:7"
+        cache_key = "model_detail:v5:GFS:det:30.0:-97.0:days:7"
         cache.set(
             cache_key,
             {

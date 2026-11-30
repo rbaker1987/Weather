@@ -2,7 +2,6 @@
 
 import logging
 import os
-from datetime import timezone as dt_timezone
 
 from django.conf import settings
 from django.core.cache import cache
@@ -11,6 +10,7 @@ from django.shortcuts import render
 from django.views import View
 from django.views.generic import TemplateView
 
+from . import model_runs
 from .place_service import (
     PANELS,
     build_place,
@@ -986,30 +986,15 @@ class ModelDetailView(TemplateView):
             except Exception:
                 lat_f = lat
                 lon_f = lon
-            cache_key = f"model_detail:v4:{model_name}:{ensemble}:{lat_f}:{lon_f}:days:{forecast_days}"
+            cache_key = f"model_detail:v5:{model_name}:{ensemble}:{lat_f}:{lon_f}:days:{forecast_days}"
             cached = cache.get(cache_key)
             if cached is not None:
                 data = cached
                 # Extract metadata from cached data if present
                 model_source = data.get("model_source", "Open-Meteo")
                 cycle = data.get("cycle")
-                # Extract model run time from first forecast hour (hour 0 = initialization)
-                # Times from API are in local timezone, convert to UTC to get model cycle
-                if data.get("hourly", {}).get("time"):
-                    import pytz
-
-                    first_time = data["hourly"]["time"][0]
-                    # Parse the local time
-                    first_dt = datetime.fromisoformat(str(first_time).replace("Z", ""))
-                    # Get timezone from API response
-                    tz_str = data.get("timezone", "America/Chicago")
-                    local_tz = pytz.timezone(tz_str)
-                    # Localize to the proper timezone, then convert to UTC
-                    if first_dt.tzinfo is None:
-                        first_dt_local = local_tz.localize(first_dt)
-                    else:
-                        first_dt_local = first_dt
-                    run_time = first_dt_local.astimezone(dt_timezone.utc)
+                # The run time was looked up when this data was fetched (see below)
+                run_time = model_runs.parse_run_time(data.get("run_time"))
                 logger.info(
                     f"ModelDetailView cache hit for {cache_key} (source={model_source}, cycle={cycle})"
                 )
@@ -1049,23 +1034,6 @@ class ModelDetailView(TemplateView):
                     # Inject metadata into data dict for caching
                     data["model_source"] = model_source
                     data["cycle"] = cycle
-                    # Extract model run time from first forecast hour (hour 0 = initialization)
-                    # Times from API are in local timezone, convert to UTC to get model cycle
-                    if data.get("hourly", {}).get("time"):
-                        import pytz
-
-                        first_time = data["hourly"]["time"][0]
-                        # Parse the local time
-                        first_dt = datetime.fromisoformat(first_time.replace("Z", ""))
-                        # Get timezone from API response
-                        tz_str = data.get("timezone", "America/Chicago")
-                        local_tz = pytz.timezone(tz_str)
-                        # Localize to the proper timezone, then convert to UTC
-                        if first_dt.tzinfo is None:
-                            first_dt_local = local_tz.localize(first_dt)
-                        else:
-                            first_dt_local = first_dt
-                        run_time = first_dt_local.astimezone(dt_timezone.utc)
                     om_elapsed = time.time() - om_start
                     logger.info(f"Open-Meteo fetched in {om_elapsed:.2f}s")
                     # Cache will be set after precipitation classification
@@ -1109,19 +1077,6 @@ class ModelDetailView(TemplateView):
                     # Inject metadata into data dict for caching
                     data["model_source"] = model_source
                     data["cycle"] = cycle
-                    # Extract model run time from first forecast hour - convert local to UTC
-                    if data.get("hourly", {}).get("time"):
-                        import pytz
-
-                        first_time = data["hourly"]["time"][0]
-                        first_dt = datetime.fromisoformat(first_time.replace("Z", ""))
-                        tz_str = data.get("timezone", "America/Chicago")
-                        local_tz = pytz.timezone(tz_str)
-                        if first_dt.tzinfo is None:
-                            first_dt_local = local_tz.localize(first_dt)
-                        else:
-                            first_dt_local = first_dt
-                        run_time = first_dt_local.astimezone(dt_timezone.utc)
                     om_elapsed = time.time() - om_start
                     logger.info(f"Open-Meteo {model_name} fetched in {om_elapsed:.2f}s")
                     # Cache will be set after precipitation classification
@@ -1130,6 +1085,13 @@ class ModelDetailView(TemplateView):
                     logger.warning(
                         f"Open-Meteo {model_name} failed in {om_elapsed:.2f}s: {exc}"
                     )
+
+            # Open-Meteo responses start at local midnight, not at the run start, so the
+            # run time comes from the model's metadata. Stored with the data so a cache
+            # hit reports the run that produced it.
+            if data and cached is None:
+                run_time = model_runs.latest_run(model_name)
+                data["run_time"] = run_time.isoformat() if run_time else None
         else:
             error = "Latitude/longitude not provided. Choose a place on the map."
 
@@ -1446,15 +1408,10 @@ class ModelDetailView(TemplateView):
                         f"Safety fallback failed to set precip_type: {fallback_exc}"
                     )
 
-            # Derive cycle from run_time if not provided (snap to prior 6-hour boundary)
+            # Cycle is the run's start hour (HRRR and NBM run every hour)
             if run_time and not cycle:
-                try:
-                    cycle_hour = (run_time.hour // 6) * 6
-                    cycle = f"{cycle_hour:02d}Z"
-                    data["cycle"] = cycle
-                    logger.info(f"Derived cycle from run_time: {cycle}")
-                except Exception as cycle_exc:
-                    logger.warning(f"Failed to derive cycle from run_time: {cycle_exc}")
+                cycle = f"{run_time.hour:02d}Z"
+                data["cycle"] = cycle
 
         # Cache the final data with all derived fields
         if data and cache_key:
