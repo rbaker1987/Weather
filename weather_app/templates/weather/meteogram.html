@@ -92,10 +92,18 @@
           <div class="meteogram-run-label fw-semibold" id="meteogramRunLabel"></div>
           <div class="text-muted small" id="meteogramDetails"></div>
         </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+        <label class="small text-muted mb-0" for="meteogramTrend">Earlier runs</label>
+        <select id="meteogramTrend" class="form-select form-select-sm w-auto" title="Overlay the previous runs of this model to see how the forecast has changed">
+          <option value="0" selected>Off</option>
+          <option value="2">Last 2</option>
+          <option value="4">Last 4</option>
+        </select>
         <div class="btn-group btn-group-sm" role="group" aria-label="Time range">
           <button type="button" class="btn btn-outline-secondary" data-range-hours="72" aria-pressed="false">3 days</button>
           <button type="button" class="btn btn-outline-secondary" data-range-hours="168" aria-pressed="false">7 days</button>
           <button type="button" class="btn btn-outline-secondary" data-range-hours="0" aria-pressed="false">Whole run</button>
+        </div>
         </div>
       </div>
       <div id="meteogramChart" class="meteogram-chart" role="img" aria-label="Meteogram chart of the selected model run; the panels are described in their legends"></div>

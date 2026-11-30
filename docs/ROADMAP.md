@@ -89,7 +89,7 @@ Order: Track M, then C5 and D3, with F as filler.
 | M1  | `meteogram.py` service, `/api/meteogram/` and `/api/meteogram/runs/` (built, see below)                                                      | -          | M    |
 | M2  | Meteogram page with place, model and run pickers and the surface panels; links from the place page and the navigation (built)                | M1         | M    |
 | M3  | Time-height cross-section: humidity shading, temperature contours with a bold 32°F line, wind arrows by level (built)                        | M2         | M    |
-| M4  | Run-trend overlay: the last few runs on temperature and precipitation (optional)                                                             | M2         | S-M  |
+| M4  | Run-trend overlay: the last few runs on temperature and precipitation (optional, built)                                                      | M2         | S-M  |
 | M5  | Redirect `/models/<name>/` to the meteogram and remove `ModelDetailView`; decide what to keep of its precipitation-type logic                | M3         | M    |
 
 **Data source.** Past runs come from Open-Meteo's Single Runs API
@@ -147,6 +147,14 @@ over 4 days), colored by speed, with level, direction and speed on hover. The pr
 scale with the ground at the bottom and ticks at the standard levels. Uses the levels each run has
 (10 archived, up to 14 for the newest run); hidden for NBM and other runs without levels, which list
 "upper-air levels" as missing. Front end only: the M1 API already returns the profiles.
+
+**M4 (built).** An "Earlier runs" control (Off, Last 2, Last 4) on the meteogram overlays the previous
+runs of the same model: fainter red temperature lines (older runs fainter) and precipitation totals
+counted from the current run's start, so each covers the same hours. One legend entry stands for all
+of them; hover names each run. Runs that are not archived yet, incomplete in the archive (GFS
+2026-11-29 12Z has no temperature or precipitation) or rate limited are skipped with a note. Off by
+default; the choice is kept in the URL (`&trend=2|4`). Front end only: each run is one cached
+`/api/meteogram/` call.
 
 **Risks.** A full run with pressure levels likely counts as 10-20 calls against the free tier's
 10,000 a day (past runs are cached). The Single Runs API is slower than the forecast API, so the page
