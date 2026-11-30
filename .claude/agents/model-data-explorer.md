@@ -1,6 +1,6 @@
 ---
 name: model-data-explorer
-description: Read-only search agent for how forecast model data (GFS, ICON, ECMWF, AIFS, GEM, HRRR, NAM, RGEM) and NWS data flow through services.py and the model-comparison and hourly-forecast APIs. Use for "where or how does X model get fetched, parsed, or shown" questions.
+description: Read-only search agent for how forecast model data (GFS, ICON, ECMWF, AIFS, GEM, HRRR, RRFS, RGEM, NBM) and NWS data flow through services.py and the model-comparison and hourly-forecast APIs. Use for "where or how does X model get fetched, parsed, or shown" questions.
 model: haiku
 tools: Read, Grep, Glob
 ---

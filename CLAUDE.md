@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Django weather app: NWS forecasts plus raw model data (GFS, ICON, ECMWF, AIFS, GEM, HRRR, NAM, RGEM) side by side, and a historical climate/teleconnection analysis. Favor exposing raw, comparable model detail over a single blended number.
+Django weather app: NWS forecasts plus raw model data (GFS, ICON, ECMWF, AIFS, GEM, HRRR, RRFS, RGEM, NBM) side by side, and a historical climate/teleconnection analysis. Favor exposing raw, comparable model detail over a single blended number.
 
 ## Direction: stateless, free hosting
 
