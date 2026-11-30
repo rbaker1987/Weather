@@ -67,8 +67,8 @@ Not started: Track M (meteogram), C5 composite plots, D3 alert polygons, and Tra
 - Optional PRs C5 and D3 are included.
 - Meteogram (Track M): a new page and module, not an extension of `/models/<name>/`, which is
   retired once the meteogram covers it. Plotly.js on that page only. All 8 models; NAM offers only
-  its latest run (to revisit: NAM has since been found to have stopped upstream). US units (°F, mph, in, hPa), times in the place's local time with the run also
-  shown in UTC. The full run is fetched and the chart opens on the first 3 days. Surface panels
+  its latest run (to revisit: NAM has since stopped upstream). US units (°F, mph, in, hPa), times
+  in the place's local time with the run also shown in UTC. The full run is fetched and the chart opens on the first 3 days. Surface panels
   first, cross-section next, run-trend overlay optional.
 - Rules for every PR: Conventional Commits, coverage >= 90% and diff coverage >= 80%, ruff, no
   persisted state, never label monthly indices as daily, no push/PR/auto-merge without approval.
