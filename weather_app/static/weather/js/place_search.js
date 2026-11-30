@@ -14,6 +14,16 @@
   const results = document.getElementById('placeSearchResults');
   const myLocation = document.getElementById('placeUseMyLocation');
   const geocodeUrl = root.dataset.geocodeUrl;
+  // A page under the place to open instead of the forecast, such as "meteogram/".
+  const suffix = root.dataset.placeSuffix || '';
+
+  function placeUrl(url) {
+    if (!suffix) {
+      return url;
+    }
+    const [path, query] = url.split('?');
+    return `${path}${suffix}${query ? `?${query}` : ''}`;
+  }
 
   function setStatus(message, isError) {
     status.textContent = message;
@@ -23,7 +33,7 @@
   function goTo(latitude, longitude, name) {
     const coords = `${latitude.toFixed(4)},${longitude.toFixed(4)}`;
     const query = name ? `?name=${encodeURIComponent(name)}` : '';
-    window.location.href = `/weather/${coords}/${query}`;
+    window.location.href = placeUrl(`/weather/${coords}/${query}`);
   }
 
   function showResults(items) {
@@ -32,7 +42,7 @@
       const li = document.createElement('li');
       li.className = 'list-group-item list-group-item-action';
       const link = document.createElement('a');
-      link.href = item.url;
+      link.href = placeUrl(item.url);
       link.textContent = item.label;
       link.className = 'stretched-link text-decoration-none';
       li.appendChild(link);
@@ -53,7 +63,7 @@
       if (data.results.length === 0) {
         setStatus('No places found. Try a nearby city or ZIP code.', true);
       } else if (data.results.length === 1) {
-        window.location.href = data.results[0].url;
+        window.location.href = placeUrl(data.results[0].url);
       } else {
         setStatus('Choose a place:', false);
         showResults(data.results);
@@ -91,6 +101,8 @@
   // Other "use my location" triggers on the page (the home page card) run the same lookup.
   document.querySelectorAll('[data-use-my-location]').forEach(function (trigger) {
     trigger.addEventListener('click', function () {
+      // Its progress and errors show under the search box, so bring that into view.
+      root.scrollIntoView({ behavior: 'smooth', block: 'center' });
       myLocation.click();
     });
   });

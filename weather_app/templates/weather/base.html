@@ -145,7 +145,7 @@
               </a>
             </li>
             <li class="nav-item">
-              <a class="nav-link" id="navMeteogram" href="{% url 'weather:home' %}" title="Pick a place first, then open its meteogram">
+              <a class="nav-link" id="navMeteogram" href="{% url 'weather:meteogram-start' %}" title="Pick a place for its model meteogram">
                 <i class="fas fa-chart-area"></i> Meteogram
               </a>
             </li>
@@ -217,9 +217,9 @@
 
     <!-- Custom Weather JS -->
     <script src="{% static 'weather/js/weather.js' %}?v=2"></script>
-    <script src="{% static 'weather/js/place_search.js' %}"></script>
+    <script src="{% static 'weather/js/place_search.js' %}?v=2"></script>
 
-    <script src="{% static 'weather/js/last_place.js' %}"></script>
+    <script src="{% static 'weather/js/last_place.js' %}?v=2"></script>
 
     {% block extra_js %}{% endblock %}
   </body>

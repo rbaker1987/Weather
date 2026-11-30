@@ -140,6 +140,17 @@ class PlaceView(PlacePageMixin, TemplateView):
         return _place_context(context, lat, lon, self.request.GET.get("name"))
 
 
+class MeteogramStartView(TemplateView):
+    """Pick a place for its meteogram: /meteogram/ (the nav link without a saved place)."""
+
+    template_name = "weather/meteogram_start.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["page_title"] = "Model meteogram"
+        return context
+
+
 class MeteogramView(PlacePageMixin, TemplateView):
     """One model run at a place as a meteogram: /weather/<lat>,<lon>/meteogram/.
 
