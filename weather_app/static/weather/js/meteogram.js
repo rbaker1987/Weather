@@ -402,6 +402,171 @@
     };
   }
 
+  // ---- time-height cross-section -------------------------------------------
+
+  // Dry air stays clear; humid layers (likely cloud) shade from light to deep green.
+  const HUMIDITY_SCALE = [
+    [0, 'rgba(255,255,255,0)'],
+    [0.5, 'rgba(255,255,255,0)'],
+    [0.7, '#c7e9c0'],
+    [0.85, '#74c476'],
+    [0.95, '#238b45'],
+    [1, '#00441b'],
+  ];
+  const STANDARD_LEVELS = [1000, 925, 850, 700, 500, 400, 300, 250, 200];
+  const ARROW_LEVELS = [925, 850, 700, 500, 400, 300, 250, 200];
+
+  function levelGrid(levels, profiles, field, length) {
+    return levels.map(
+      (level) => (profiles[field] || {})[String(level)] || new Array(length).fill(null)
+    );
+  }
+
+  function hasLevelData(levels, profiles, field) {
+    return levels.some((level) => hasData((profiles[field] || {})[String(level)]));
+  }
+
+  // Humidity shading, temperature contours with a bold 32°F line, and wind arrows by
+  // pressure level, on the same time axis as the surface panels. Levels are hPa.
+  function crossSection(data, x) {
+    const levels = data.levels || [];
+    const profiles = data.profiles || {};
+    if (levels.length < 2) {
+      return null;
+    }
+    const traces = [];
+    if (hasLevelData(levels, profiles, 'relative_humidity')) {
+      traces.push({
+        type: 'heatmap',
+        name: 'Humidity',
+        y: levels,
+        z: levelGrid(levels, profiles, 'relative_humidity', x.length),
+        zmin: 0,
+        zmax: 100,
+        colorscale: HUMIDITY_SCALE,
+        zsmooth: 'best',
+        colorbar: {
+          title: { text: 'RH %' },
+          thickness: 10,
+          tickvals: [50, 70, 85, 100],
+        },
+        hovertemplate: '%{y} hPa humidity %{z:.0f}%',
+        showlegend: false,
+      });
+    }
+    if (hasLevelData(levels, profiles, 'temperature')) {
+      const temperature = levelGrid(levels, profiles, 'temperature', x.length);
+      traces.push({
+        type: 'contour',
+        name: 'Temperature (°F)',
+        y: levels,
+        z: temperature,
+        showscale: false,
+        colorscale: [
+          [0, '#c0392b'],
+          [1, '#c0392b'],
+        ],
+        contours: {
+          coloring: 'lines',
+          showlabels: true,
+          start: -100,
+          end: 120,
+          size: 10,
+          labelfont: { size: 9, color: '#c0392b' },
+        },
+        line: { width: 1 },
+        hoverinfo: 'skip',
+        showlegend: true,
+      });
+      traces.push({
+        type: 'contour',
+        name: '32°F',
+        y: levels,
+        z: temperature,
+        showscale: false,
+        colorscale: [
+          [0, '#0d6efd'],
+          [1, '#0d6efd'],
+        ],
+        contours: { coloring: 'lines', start: 32, end: 32, size: 1 },
+        line: { width: 3 },
+        hoverinfo: 'skip',
+        showlegend: true,
+      });
+    }
+    if (hasLevelData(levels, profiles, 'wind_direction')) {
+      traces.push(levelArrows(levels, profiles, x));
+    }
+    if (!traces.length) {
+      return null;
+    }
+    const highest = Math.min(...levels);
+    const lowest = Math.max(...levels);
+    const ticks = STANDARD_LEVELS.filter((l) => l >= highest && l <= lowest);
+    return {
+      title: 'Upper air',
+      unit: 'pressure (hPa)',
+      weight: 1.8,
+      traces,
+      // Pressure falls with height: a reversed log axis puts the ground at the bottom.
+      axis: {
+        type: 'log',
+        range: [Math.log10(lowest * 1.03), Math.log10(highest * 0.94)],
+        tickvals: ticks,
+        ticktext: ticks.map(String),
+      },
+    };
+  }
+
+  // Wind arrows every few hours, colored by speed (jet streaks stand out). Only the
+  // standard levels get arrows, so the closely spaced low levels do not pile up.
+  function levelArrows(levels, profiles, x) {
+    const step = x.length > 96 ? 6 : 3;
+    const arrowLevels = levels.filter((level) => ARROW_LEVELS.includes(level));
+    const points = { x: [], y: [], angle: [], color: [], text: [] };
+    for (let i = 0; i < x.length; i += step) {
+      arrowLevels.forEach((level) => {
+        const direction = ((profiles.wind_direction || {})[String(level)] || [])[i];
+        const speed = ((profiles.wind_speed || {})[String(level)] || [])[i];
+        if (direction === null || direction === undefined) {
+          return;
+        }
+        const known = speed !== null && speed !== undefined;
+        points.x.push(x[i]);
+        points.y.push(level);
+        points.angle.push((direction + 180) % 360);
+        points.color.push(known ? speed : 0);
+        points.text.push(
+          `${level} hPa wind from ${compass(direction)}` +
+            (known ? ` at ${Math.round(speed)} mph` : '')
+        );
+      });
+    }
+    return {
+      type: 'scatter',
+      mode: 'markers',
+      name: 'Wind by level',
+      x: points.x,
+      y: points.y,
+      customdata: points.text,
+      marker: {
+        symbol: 'arrow',
+        size: 9,
+        angle: points.angle,
+        color: points.color,
+        cmin: 0,
+        cmax: 120,
+        colorscale: [
+          [0, '#6c757d'],
+          [0.4, '#fd7e14'],
+          [1, '#b02a37'],
+        ],
+        line: { width: 0 },
+      },
+      hovertemplate: '%{customdata}',
+    };
+  }
+
   // ---- layout --------------------------------------------------------------
 
   function axisName(index) {
@@ -424,7 +589,9 @@
       hovermode: 'x unified',
       barmode: 'stack',
       bargap: 0.15,
-      font: { family: 'inherit', size: 12 },
+      // Plotly sizes legends with this font, so give it the page's real one; with
+      // 'inherit' it measures a narrower font and clips the last legend entry.
+      font: { family: window.getComputedStyle(chart).fontFamily, size: 12 },
       paper_bgcolor: 'rgba(0,0,0,0)',
       plot_bgcolor: 'rgba(0,0,0,0)',
     };
@@ -458,10 +625,23 @@
         zeroline: false,
         gridcolor: 'rgba(128,128,128,0.2)',
         ...(panel.range ? { range: panel.range } : {}),
+        ...(panel.axis || {}),
       };
-      panel.traces.forEach((trace) =>
-        traces.push({ ...trace, x, xaxis: 'x', yaxis: axisRef(primary), legend })
-      );
+      panel.traces.forEach((trace) => {
+        const placed = { x, ...trace, xaxis: 'x', yaxis: axisRef(primary), legend };
+        if (trace.colorbar) {
+          // A colorbar sits beside its own panel, not the whole figure.
+          placed.colorbar = {
+            ...trace.colorbar,
+            x: 1.01,
+            xanchor: 'left',
+            y: (domain[0] + domain[1]) / 2,
+            yanchor: 'middle',
+            len: domain[1] - domain[0],
+          };
+        }
+        traces.push(placed);
+      });
       if (panel.secondary) {
         axis += 1;
         layout[axisName(axis)] = {
@@ -474,7 +654,7 @@
           rangemode: 'tozero',
         };
         panel.secondary.traces.forEach((trace) =>
-          traces.push({ ...trace, x, xaxis: 'x', yaxis: axisRef(axis), legend })
+          traces.push({ x, ...trace, xaxis: 'x', yaxis: axisRef(axis), legend })
         );
       }
       (panel.refLines || []).forEach((ref) =>
@@ -552,6 +732,10 @@
     const timeZone = data.timezone || 'UTC';
     const x = localTimes(data.times, timeZone);
     const panels = buildPanels(data.surface || {});
+    const section = crossSection(data, x);
+    if (section) {
+      panels.unshift(section);
+    }
     if (!panels.length) {
       throw new Error('This run has no surface data to draw at this place.');
     }
@@ -576,6 +760,9 @@
     const missing = (data.missing || [])
       .filter((field) => FIELD_NAMES[field])
       .map((field) => FIELD_NAMES[field]);
+    if (!section) {
+      missing.push('upper-air levels');
+    }
     missingNote.textContent = missing.length
       ? `Not provided by ${data.model} for this run: ${missing.join(', ')}.`
       : '';
