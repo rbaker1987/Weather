@@ -805,14 +805,44 @@
 
   let trendRequest = 0;
 
+  // Earlier runs fetched on this page, so switching Last 4 -> Off -> Last 4 costs
+  // no extra calls against the per-hour limit. Keyed by model and run.
+  const trendCache = new Map();
+
+  function fetchEarlierRun(model, run) {
+    const key = `${model}|${run}`;
+    if (trendCache.has(key)) {
+      return Promise.resolve(trendCache.get(key));
+    }
+    const params = new URLSearchParams({
+      latitude: root.dataset.latitude,
+      longitude: root.dataset.longitude,
+      model,
+      run,
+    });
+    return fetch(`${root.dataset.apiUrl}?${params}`)
+      .then((response) =>
+        response.ok ? response.json() : Promise.reject(new Error(response.status))
+      )
+      .then((body) => {
+        if (body.status === 'success') {
+          trendCache.set(key, body);
+        }
+        return body;
+      });
+  }
+
   async function loadTrend(count) {
     const request = ++trendRequest;
     trendRuns = [];
+    if (!currentData) {
+      // Nothing drawn (yet, or the last load failed): there is nothing to compare.
+      trendSelect.value = '0';
+      return;
+    }
     updateTrendUrl(count);
-    if (!currentData || !count) {
-      if (currentData) {
-        render(currentData, true);
-      }
+    if (!count) {
+      render(currentData, true);
       return;
     }
     const base = currentData;
@@ -820,23 +850,16 @@
     try {
       const listed = await fetch(
         `${root.dataset.runsUrl}?model=${encodeURIComponent(base.model)}`
-      ).then((response) => response.json());
-      const earlier = (listed.runs || [])
+      ).then((response) => response.json().then((body) => ({ response, body })));
+      if (!listed.response.ok || listed.body.status !== 'success') {
+        throw new Error('runs list unavailable');
+      }
+      const earlier = (listed.body.runs || [])
         .map((run) => run.run)
         .filter((run) => run < base.run)
         .slice(0, count);
       const results = await Promise.allSettled(
-        earlier.map((run) => {
-          const params = new URLSearchParams({
-            latitude: root.dataset.latitude,
-            longitude: root.dataset.longitude,
-            model: base.model,
-            run,
-          });
-          return fetch(`${root.dataset.apiUrl}?${params}`).then((response) =>
-            response.ok ? response.json() : Promise.reject(new Error(response.status))
-          );
-        })
+        earlier.map((run) => fetchEarlierRun(base.model, run))
       );
       if (request !== trendRequest || currentData !== base) {
         return;
@@ -1029,6 +1052,7 @@
       params.set('run', run);
     }
     submit.disabled = true;
+    trendRequest += 1; // an earlier-runs load still in flight must not touch this one
     showStatus(
       'loading',
       `Loading the ${model} ${
@@ -1058,7 +1082,6 @@
       showStatus('');
       currentData = body;
       trendRuns = [];
-      trendRequest += 1; // drop any earlier-runs load still in flight
       trendSelect.value = '0';
       render(body);
       updateUrl(model, body.run);
@@ -1067,6 +1090,10 @@
       return true;
     } catch (err) {
       result.classList.add('d-none');
+      // Forget the hidden run so the earlier-runs control cannot bring it back.
+      currentData = null;
+      trendRuns = [];
+      trendSelect.value = '0';
       showStatus('error', err.message);
       return false;
     } finally {
