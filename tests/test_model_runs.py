@@ -126,16 +126,29 @@ class TestModelDetailRunTime:
         assert response.context["cycle"] == "13Z"
 
     def test_cache_hit_reports_the_run_that_produced_the_data(self, client):
-        with patch("requests.get", side_effect=_fake_get(RUN_06Z)):
+        with patch("requests.get", side_effect=_fake_get(RUN_PREV_18Z)):
             client.get(self.url("GFS"), self.params)
-        # A newer run appears upstream, but the cached page data is still the 06Z run,
-        # so the page must not refetch anything or relabel it.
-        with patch("requests.get", side_effect=_fake_get(RUN_13Z)) as second:
+        # A newer run appears upstream, but the cached page data is still the 18Z run,
+        # so the page must use the stored run time, not refetch or look it up again.
+        with (
+            patch("requests.get", side_effect=_fake_get(RUN_13Z)) as second,
+            patch.object(model_runs, "latest_run") as lookup,
+        ):
             response = client.get(self.url("GFS"), self.params)
 
         second.assert_not_called()
-        assert response.context["run_time"] == datetime(2026, 11, 30, 6, tzinfo=UTC)
-        assert response.context["cycle"] == "06Z"
+        lookup.assert_not_called()
+        assert response.context["run_time"] == datetime(2026, 11, 29, 18, tzinfo=UTC)
+        assert response.context["cycle"] == "18Z"
+
+    def test_unusable_metadata_is_not_cached(self, client):
+        with patch(
+            "requests.get", return_value=_response({"error": True, "reason": "x"})
+        ) as get:
+            assert model_runs.latest_run("HRRR") is None
+            assert model_runs.latest_run("HRRR") is None
+
+        assert get.call_count == 2
 
     def test_page_renders_without_a_run_time_when_metadata_fails(self, client):
         with patch("requests.get", side_effect=_fake_get(None)):

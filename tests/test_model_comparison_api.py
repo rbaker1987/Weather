@@ -168,10 +168,17 @@ class TestModelDetailView:
 
     def test_model_detail_view_renders(self, client):
         """Test model detail page renders successfully."""
-        response = client.get(
-            reverse("weather:model-detail", kwargs={"model_name": "GFS"}),
-            {"latitude": 32.4910, "longitude": -95.3954, "forecast_days": 7},
-        )
+        mock_response = Mock()
+        mock_response.raise_for_status.return_value = None
+        mock_response.json.return_value = {
+            "timezone": "UTC",
+            "hourly": {"time": ["2026-08-25T00:00"], "temperature_2m": [70]},
+        }
+        with patch("requests.get", return_value=mock_response):
+            response = client.get(
+                reverse("weather:model-detail", kwargs={"model_name": "GFS"}),
+                {"latitude": 32.4910, "longitude": -95.3954, "forecast_days": 7},
+            )
 
         assert response.status_code == 200
         assert "model_name" in response.context

@@ -18,7 +18,9 @@ from . import upstream
 logger = logging.getLogger(__name__)
 
 META_URL = "https://api.open-meteo.com/data/{domain}/static/meta.json"
-META_CACHE_SECONDS = 10 * 60
+# Short: it is read right after a fresh forecast fetch, and an older cached copy would
+# label new data with the previous run (HRRR and NBM run hourly).
+META_CACHE_SECONDS = 60
 
 # The Open-Meteo domain behind each model name the app shows. Checked 2026-11-30: the
 # GEM domains moved to the "_15km" / "_10km" names (the old ones stopped in May 2026),
@@ -35,6 +37,10 @@ META_DOMAINS = {
 }
 
 
+def _has_run_time(meta: object) -> bool:
+    return isinstance(meta, dict) and "last_run_initialisation_time" in meta
+
+
 def latest_run(model_name: str) -> datetime | None:
     """Return the UTC start of ``model_name``'s latest run, or ``None`` if unknown."""
     domain = META_DOMAINS.get(model_name.upper())
@@ -42,7 +48,10 @@ def latest_run(model_name: str) -> datetime | None:
         return None
     try:
         meta = upstream.get_json(
-            META_URL.format(domain=domain), timeout=5, ttl=META_CACHE_SECONDS
+            META_URL.format(domain=domain),
+            timeout=5,
+            ttl=META_CACHE_SECONDS,
+            cacheable=_has_run_time,
         )
         return datetime.fromtimestamp(int(meta["last_run_initialisation_time"]), UTC)
     except (
