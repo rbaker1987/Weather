@@ -1,23 +1,44 @@
 version: 2
+
+# Monthly, one grouped PR per ecosystem, so updates arrive as a few reviewable PRs instead of a
+# stream that gets closed unmerged. Security updates are separate (repository setting
+# "Dependabot security updates") and still open as soon as an advisory is published.
 updates:
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     open-pull-requests-limit: 5
     allow:
       - dependency-type: "all"
+    groups:
+      python-dependencies:
+        patterns: ["*"]
 
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     open-pull-requests-limit: 5
     allow:
       - dependency-type: "all"
+    ignore:
+      # ESLint 9+ needs the flat config format (eslint.config.js); the repo still uses
+      # .eslintrc.json. Take major versions only together with that migration.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      # Prettier is pinned to match the pre-commit hook (mirrors-prettier rev v3.1.0, see #95).
+      # Bumping it alone makes the two disagree; update both together by hand.
+      - dependency-name: "prettier"
+    groups:
+      npm-dependencies:
+        patterns: ["*"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
     open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns: ["*"]

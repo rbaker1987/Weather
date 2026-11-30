@@ -6,6 +6,9 @@ on:
 
 jobs:
   label_assign:
+    # GitHub gives workflows on Dependabot PRs a read-only token, so labelling and assigning
+    # them always fails with a 403 and made every Dependabot PR look broken. Skip them.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Add labels and assign PR author
