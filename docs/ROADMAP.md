@@ -88,7 +88,7 @@ Order: Track M, then C5 and D3, with F as filler.
 | M0  | Fix the run time in `ModelDetailView` (use the model's `meta.json`); report whether its precipitation-type classifier runs on missing levels | -          | S    |
 | M1  | `meteogram.py` service, `/api/meteogram/` and `/api/meteogram/runs/` (built, see below)                                                      | -          | M    |
 | M2  | Meteogram page with place, model and run pickers and the surface panels; links from the place page and the navigation (built)                | M1         | M    |
-| M3  | Time-height cross-section: humidity shading, temperature contours with a bold 32°F line, wind arrows by level                                | M2         | M    |
+| M3  | Time-height cross-section: humidity shading, temperature contours with a bold 32°F line, wind arrows by level (built)                        | M2         | M    |
 | M4  | Run-trend overlay: the last few runs on temperature and precipitation (optional)                                                             | M2         | S-M  |
 | M5  | Redirect `/models/<name>/` to the meteogram and remove `ModelDetailView`; decide what to keep of its precipitation-type logic                | M3         | M    |
 
@@ -139,6 +139,14 @@ lifted index. Each panel has its own legend, titled with the panel name. Panels 
 hidden and the missing fields are listed. The run is labeled in UTC and local time ("12Z Mon, Nov 30
 (Mon, 6 AM CST)"). A place outside a regional model gets the API's message plus which models cover it.
 Linked from the place page header and a Meteogram nav item (the last place viewed in this browser).
+
+**M3 (built).** An "Upper air" panel at the top of the meteogram, on the same time axis: relative
+humidity shaded green from 70% up (smoothed), red temperature contours every 10°F with labels, a bold
+blue 32°F contour, and wind arrows at the standard levels (925 to 200 hPa) every 3 hours (6 for runs
+over 4 days), colored by speed, with level, direction and speed on hover. The pressure axis is log
+scale with the ground at the bottom and ticks at the standard levels. Uses the levels each run has
+(10 archived, up to 14 for the newest run); hidden for NBM and other runs without levels, which list
+"upper-air levels" as missing. Front end only: the M1 API already returns the profiles.
 
 **Risks.** A full run with pressure levels likely counts as 10-20 calls against the free tier's
 10,000 a day (past runs are cached). The Single Runs API is slower than the forecast API, so the page
