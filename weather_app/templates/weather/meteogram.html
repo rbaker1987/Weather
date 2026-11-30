@@ -111,11 +111,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script
-  src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/3.0.1/plotly-cartesian.min.js"
-  integrity="sha512-uSABX742BPFHa/S1Wr6OVz467JuU7OFk1zPPHZZatVv/5jU7avIRJLFoLxP9B0AQK3doRzTnYPBn57ocXFrHZA=="
-  crossorigin="anonymous"
-  referrerpolicy="no-referrer"
-></script>
+{# The integrity value is the public SRI hash cdnjs publishes for this file, not a secret. #}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/3.0.1/plotly-cartesian.min.js" integrity="sha512-uSABX742BPFHa/S1Wr6OVz467JuU7OFk1zPPHZZatVv/5jU7avIRJLFoLxP9B0AQK3doRzTnYPBn57ocXFrHZA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script><!-- pragma: allowlist secret -->
 <script src="{% static 'weather/js/meteogram.js' %}"></script>
 {% endblock %}
