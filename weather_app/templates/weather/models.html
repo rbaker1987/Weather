@@ -241,7 +241,6 @@
 {% endblock %}
 {% block extra_js %}
 <!-- Model comparison scripts -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
 <script>
 let tempChart = null;
@@ -347,13 +346,13 @@ async function loadModelData() {
                     'RGEM': 'model-gem-regional',
                     'NBM': 'model-nbm'
                 };
+                // The run comes from the model's metadata (server side); the first hourly
+                // time is local midnight, not the run start.
                 let runTimeStr = '—';
-                if (model.data.hourly?.time?.[0]) {
-                    const runTime = new Date(model.data.hourly.time[0]);
-                    const month = (runTime.getMonth() + 1).toString().padStart(2, '0');
-                    const day = runTime.getDate().toString().padStart(2, '0');
-                    const hour = runTime.getUTCHours().toString().padStart(2, '0');
-                    runTimeStr = `${month}/${day} ${hour}Z`;
+                if (model.run_time) {
+                    const runTime = new Date(model.run_time);
+                    const pad = (n) => n.toString().padStart(2, '0');
+                    runTimeStr = `${pad(runTime.getUTCMonth() + 1)}/${pad(runTime.getUTCDate())} ${pad(runTime.getUTCHours())}Z`;
                 }
                 const fallbackId = `model-${modelName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
                 const cardId = cardIdMap[modelName] || fallbackId;

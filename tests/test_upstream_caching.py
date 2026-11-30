@@ -1,12 +1,13 @@
 """Caching and concurrency of upstream fetches."""
 
 import threading
+from datetime import UTC, datetime
 from unittest.mock import Mock, patch
 
 from rest_framework.test import APIClient
 from test_place import _nws_get
 
-from weather import place_service
+from weather import model_runs, place_service
 from weather.api.model_comparison_api import ModelComparisonAPIView
 
 
@@ -46,8 +47,15 @@ def test_fetch_all_models_with_no_models_returns_empty_list():
     assert ModelComparisonAPIView().fetch_all_models([], 35.0, -97.0, 3) == []
 
 
+RUN_06Z = datetime(2026, 11, 30, 6, tzinfo=UTC)
+RUN_12Z = datetime(2026, 11, 30, 12, tzinfo=UTC)
+
+
 def test_model_results_are_cached_between_requests():
-    with patch("requests.get", return_value=_open_meteo_response()) as get:
+    with (
+        patch("requests.get", return_value=_open_meteo_response()) as get,
+        patch.object(model_runs, "latest_run", return_value=RUN_06Z),
+    ):
         view = ModelComparisonAPIView()
         view.fetch_all_models(["GFS", "ICON"], 35.0, -97.0, 3)
         view.fetch_all_models(["GFS", "ICON"], 35.0, -97.0, 3)
@@ -56,11 +64,40 @@ def test_model_results_are_cached_between_requests():
     assert get.call_count == 3
 
 
+def test_a_new_model_run_is_fetched_not_served_from_the_cache():
+    with (
+        patch("requests.get", return_value=_open_meteo_response()) as get,
+        patch.object(model_runs, "latest_run", side_effect=[RUN_06Z, RUN_12Z]),
+    ):
+        view = ModelComparisonAPIView()
+        first = view.fetch_model_data("GFS", 35.0, -97.0, 3)
+        second = view.fetch_model_data("GFS", 35.0, -97.0, 3)
+
+    assert get.call_count == 2
+    assert first["run_time"] == "2026-11-30T06:00:00+00:00"
+    assert second["run_time"] == "2026-11-30T12:00:00+00:00"
+
+
+def test_a_failed_run_lookup_keeps_the_model_data():
+    with (
+        patch("requests.get", return_value=_open_meteo_response()),
+        patch.object(model_runs, "latest_run", side_effect=RuntimeError("boom")),
+    ):
+        result = ModelComparisonAPIView().fetch_model_data("GFS", 35.0, -97.0, 3)
+
+    assert result["error"] is None
+    assert result["data"] is not None
+    assert result["run_time"] is None
+
+
 def test_open_meteo_error_payloads_are_not_cached():
     error = Mock()
     error.raise_for_status.return_value = None
     error.json.return_value = {"error": True, "reason": "bad"}
-    with patch("requests.get", return_value=error) as get:
+    with (
+        patch("requests.get", return_value=error) as get,
+        patch.object(model_runs, "latest_run", return_value=RUN_06Z),
+    ):
         view = ModelComparisonAPIView()
         first = view.fetch_all_models(["GFS"], 35.0, -97.0, 3)
         view.fetch_all_models(["GFS"], 35.0, -97.0, 3)
