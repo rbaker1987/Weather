@@ -361,6 +361,10 @@ class TestAPI:
         assert response.status_code == status
         assert response.json()["status"] == "error"
 
+    def test_error_body_carries_the_user_message(self, client, latest_12z):
+        response = client.get(self.url(), {**self.params, "run": "2026-01-01T00:00"})
+        assert response.json()["error"] == "The GFS archive starts on 2026-04-02"
+
     def test_upstream_failure_is_502(self, client, latest_12z):
         with patch.object(
             meteogram.upstream, "get_json", side_effect=requests.ConnectionError()

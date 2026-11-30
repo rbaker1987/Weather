@@ -93,9 +93,17 @@ MODELS = {
 
 
 class MeteogramError(Exception):
-    """Base error; ``status`` is the HTTP status the API should answer with."""
+    """Base error; ``status`` is the HTTP status the API should answer with.
+
+    ``user_message`` is written here for the user and never holds upstream error text,
+    so the API returns it instead of the exception's string form.
+    """
 
     status = 502
+
+    def __init__(self, user_message: str):
+        super().__init__(user_message)
+        self.user_message = user_message
 
 
 class InvalidRequestError(MeteogramError):

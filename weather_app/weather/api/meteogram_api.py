@@ -22,7 +22,7 @@ class MeteogramRunsThrottle(AnonRateThrottle):
 
 
 def _error(exc: meteogram.MeteogramError) -> Response:
-    return Response({"status": "error", "error": str(exc)}, status=exc.status)
+    return Response({"status": "error", "error": exc.user_message}, status=exc.status)
 
 
 class MeteogramAPIView(APIView):
