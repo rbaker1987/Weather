@@ -28,6 +28,7 @@ META_DOMAINS = {
     "GFS": "ncep_gfs025",
     "ICON": "dwd_icon",
     "ECMWF": "ecmwf_ifs025",
+    "AIFS": "ecmwf_aifs025_single",
     "GEM": "cmc_gem_gdps_15km",
     "HRRR": "ncep_hrrr_conus",
     "RRFS": "ncep_rrfs_conus",

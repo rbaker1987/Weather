@@ -86,41 +86,45 @@ Order: Track M, then C5 and D3, with F as filler.
 | PR  | Content                                                                                                                                      | Depends on | Size |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---- |
 | M0  | Fix the run time in `ModelDetailView` (use the model's `meta.json`); report whether its precipitation-type classifier runs on missing levels | -          | S    |
-| M1  | `meteogram.py` service, `/api/meteogram/` and `/api/meteogram/runs/` (see below)                                                             | -          | M    |
+| M1  | `meteogram.py` service, `/api/meteogram/` and `/api/meteogram/runs/` (built, see below)                                                      | -          | M    |
 | M2  | Meteogram page with place, model and run pickers and the surface panels; links from the place page and the navigation                        | M1         | M    |
 | M3  | Time-height cross-section: humidity shading, temperature contours with a bold 32°F line, wind arrows by level                                | M2         | M    |
 | M4  | Run-trend overlay: the last few runs on temperature and precipitation (optional)                                                             | M2         | S-M  |
 | M5  | Redirect `/models/<name>/` to the meteogram and remove `ModelDetailView`; decide what to keep of its precipitation-type logic                | M3         | M    |
 
-**Data source.** Open-Meteo's Single Runs API (`single-runs-api.open-meteo.com/v1/forecast`) takes
-the same parameters as the forecast API plus `run=YYYY-MM-DDTHH:MM`, the run's UTC start time. Most
-models are archived from 2026-04-02 and ECMWF IFS from 2024-03-14. Free for non-commercial use, same
-rate limits. Checked from the owner's machine on 2026-11-30:
+**Data source.** Past runs come from Open-Meteo's Single Runs API
+(`single-runs-api.open-meteo.com/v1/forecast`, `run=YYYY-MM-DDTHH:MM` in UTC), whose series starts
+at the run start. The newest run comes from the forecast API, because the archive often lags it by
+a cycle; hours before the run start are dropped there. Free for non-commercial use, same rate
+limits. Checked from the owner's machine on 2026-11-30:
 
-- `run=` works for GFS (`gfs_seamless`), ECMWF IFS (`ecmwf_ifs025`), AIFS (`ecmwf_aifs025_single`),
-  ICON (`icon_global`), GEM (`gem_global`), HRRR (`ncep_hrrr_conus`), RGEM (`cmc_gem_rdps`),
-  RRFS (`ncep_rrfs_conus`) and RRFS-NA (`ncep_rrfs_north_america`). NAM is not archived and has
-  stopped (see Known findings).
-- The latest run per model comes from `api.open-meteo.com/data/<domain>/static/meta.json`
-  (`last_run_initialisation_time`, Unix seconds).
-- A request returns 7 days unless `forecast_days` asks for more; GFS with `forecast_days=16`
-  returns all 384 hours, starting at the run start.
-- A 7-day run with about 77 variables (surface plus 12 requested levels) is about 75 KB and takes
-  1-2 s. The Single Runs archive keeps 9 levels (1000, 925, 850, 700, 600, 500, 400, 300 and
-  250 hPa) for every archived model except `gem_global`, which has none; RRFS also keeps 200 hPa. The forecast API has more
-  for the latest run (every 25 hPa for GFS and HRRR), so the latest run may come from it instead.
-- Fields differ by model: ECMWF has no lifted index or freezing level; AIFS also lacks gusts and
-  CAPE. Panels without data are hidden, never drawn as zeros.
+- Model ids (the same on both APIs): GFS `gfs_global` (not `gfs_seamless`, which blends in HRRR),
+  ICON `icon_global`, ECMWF `ecmwf_ifs025` (the 9 km `ecmwf_ifs` has no pressure levels), AIFS
+  `ecmwf_aifs025_single`, GEM `gem_global`, RGEM `cmc_gem_rdps`, HRRR `ncep_hrrr_conus`, RRFS
+  `ncep_rrfs_conus`, RRFS-NA `ncep_rrfs_north_america`, NBM `ncep_nbm_conus`.
+- Archived runs: every 6 hours for most models, 00Z and 12Z for GEM, every 3 hours for HRRR and NBM
+  (they run hourly; only the latest hourly run is offered). Archives start 2026-04-02 (RGEM
+  2026-04-04, GEM 2026-08-19, RRFS 2026-09-27) and have occasional gaps.
+- Run length varies by cycle (ICON 180 h at 00/12Z, 120 h at 06/18Z; HRRR 48 h at 00/06/12/18Z,
+  18 h otherwise), so trailing empty hours are trimmed. The latest GFS, ECMWF and AIFS runs end up
+  to about a day short, because the forecast API's 16-day window starts at local midnight.
+- Levels: the archive keeps 10 (1000, 925, 850, 700, 600, 500, 400, 300, 250, 200 hPa) and the
+  forecast API up to 14 for the latest run; NBM has none, and some archived runs (GEM 2026-11-29
+  12Z) have none either.
+- Fields differ by model: ICON has no lifted index; ECMWF also no freezing level; AIFS also no gusts
+  or CAPE; GEM and RGEM no CAPE in the archive; NBM no cloud layers or sea-level pressure. Panels
+  without data are hidden, never drawn as zeros.
+- A full run is 7-160 KB of JSON and takes 0.5-2 s (RRFS-NA up to 6 s).
 
-**M1 detail.** A model table (Open-Meteo id, `meta.json` domain, run hours, forecast length,
-archived or latest-only, CONUS-only flag). Run validation: a real run hour for that model, not in the
-future, inside the archive. Fetch the full run in °F, mph and
-inches. Return UTC valid times, hours since the run start, the place's time zone, the surface
-series, the levels that have data, and the fields that are missing; drop all-empty series. Cache
-past runs for 24 h and the latest run and `meta.json` for 10 min via `upstream.get_json` (errors
-never cached). 400 for bad input, 404 with a reason for an unavailable run, 502 on upstream failure,
-per-IP rate limit. `/api/meteogram/runs/?model=` lists the last 7 days of runs, newest first. Tests
-use canned upstream responses: run validation, shaping, each error path, cache behavior.
+**M1 (built).** `weather/meteogram.py` holds the model table and run validation (a real archived run
+hour, not in the future, inside the archive; the latest run by its time is always allowed) and
+fetches the full run in °F, mph and inches (freezing level in feet). `/api/meteogram/?latitude=
+&longitude=&model=&run=` returns UTC valid times, hours since the run start, the place's time zone,
+the surface series, the levels and per-level profiles that have data, units, and the missing
+fields. Results are cached per model, run and place: 24 h for past runs, 10 min for the latest (the
+run time from `meta.json` for 60 s). 400 for bad input, 404 with a reason for an unavailable run or a
+place outside the model, 502 on upstream failure, 60 requests per hour per IP.
+`/api/meteogram/runs/?model=` lists the last 7 days of runs, newest first (240 per hour per IP).
 
 **M2 detail.** `/weather/<lat>,<lon>/meteogram/?name=&model=&run=`. Nothing is fetched until the
 user presses Run; the URL then updates so the view can be shared. Run picker: recent-runs dropdown
