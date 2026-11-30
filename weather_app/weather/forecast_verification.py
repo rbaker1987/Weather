@@ -29,8 +29,9 @@ MODELS = {
     "ECMWF": "ecmwf_ifs025",
     "AIFS": "ecmwf_aifs025",
     "GEM": "gem_seamless",
-    "NAM": "ncep_nam_conus",
     "HRRR": "ncep_hrrr_conus",
+    "RRFS": "ncep_rrfs_conus",
+    "RRFS-NA": "ncep_rrfs_north_america",
 }
 LEAD_DAYS = (1, 3)
 LOOKBACK_DAYS = 7

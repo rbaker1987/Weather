@@ -43,15 +43,23 @@ Not started: Track M (meteogram), C5 composite plots, D3 alert polygons, and Tra
 
 ## Known findings
 
-- Python `requests` cannot verify TLS on the owner's Windows machine (curl can), so live upstream
-  calls cannot be exercised locally (F6).
+- Python `requests` cannot verify TLS on the owner's Windows machine (curl can). Workaround:
+  `truststore` is installed in `.venv` (not a project dependency); calling
+  `truststore.inject_into_ssl()` before Django starts makes live upstream calls work locally (F6).
 - `npm run lint:js` shows about 550 CRLF-only errors locally; files are clean as LF.
 - Open-Meteo's free tier is non-commercial and rate-limited: the main risk of going public.
-- `ModelDetailView` takes its run time from the first hourly timestamp, which is local midnight,
-  not the run start (M0).
-- `ModelDetailView` requests temperatures every 25 hPa from 975 to 500 hPa, but GFS, ECMWF and
-  AIFS return only 1000, 925, 850, 700, 600, 500, 400 and 300 hPa (checked 2026-11-30). Its
-  precipitation-type classifier may be working mostly on missing levels (check in M0).
+- NOAA retired NAM on 2026-11-03 and replaced it with RRFS. The app now offers RRFS
+  (`ncep_rrfs_conus`, 3 km) and RRFS-NA (`ncep_rrfs_north_america`, 13 km, also covers Alaska,
+  Canada and Mexico); both run to 84 h from the 00/06/12/18Z runs, and `/models/NAM/` redirects to
+  RRFS. HRRR stays: NOAA retires it only with RRFS v2 (MPAS core, no date yet), and Open-Meteo
+  keeps serving it until then.
+- Open-Meteo moved the GEM metadata: `cmc_gem_gdps` and `cmc_gem_rdps` stopped in May 2026; the
+  live domains are `cmc_gem_gdps_15km` and `cmc_gem_rdps_10km`.
+- Pressure levels `ModelDetailView` gets from the forecast API (checked 2026-11-30): GFS and HRRR
+  return all 21 it requests (975-500 hPa every 25, plus 400); RRFS and RRFS-NA 17 (every 25 hPa to
+  700, then every 50; 23 levels from 1000 to 200 hPa upstream); GEM and RGEM 13; ICON 10; ECMWF 6
+  (925 hPa and up, so its precipitation-type classifier cannot see a shallow warm or cold layer
+  below 925 hPa); NBM none (it uses its own precipitation-type probabilities instead). Input for M5.
 
 ## Decisions
 
@@ -62,9 +70,9 @@ Not started: Track M (meteogram), C5 composite plots, D3 alert polygons, and Tra
 - NOMADS raw GRIB parsing: removed (it was already disabled in `ModelDetailView`).
 - Optional PRs C5 and D3 are included.
 - Meteogram (Track M): a new page and module, not an extension of `/models/<name>/`, which is
-  retired once the meteogram covers it. Plotly.js on that page only. All 8 models; NAM offers only
-  its latest run. US units (°F, mph, in, hPa), times in the place's local time with the run also
-  shown in UTC. The full run is fetched and the chart opens on the first 3 days. Surface panels
+  retired once the meteogram covers it. Plotly.js on that page only. Every model the app offers,
+  with RRFS and RRFS-NA in place of NAM. US units (°F, mph, in, hPa), times
+  in the place's local time with the run also shown in UTC. The full run is fetched and the chart opens on the first 3 days. Surface panels
   first, cross-section next, run-trend overlay optional.
 - Rules for every PR: Conventional Commits, coverage >= 90% and diff coverage >= 80%, ruff, no
   persisted state, never label monthly indices as daily, no push/PR/auto-merge without approval.
@@ -90,22 +98,23 @@ models are archived from 2026-04-02 and ECMWF IFS from 2024-03-14. Free for non-
 rate limits. Checked from the owner's machine on 2026-11-30:
 
 - `run=` works for GFS (`gfs_seamless`), ECMWF IFS (`ecmwf_ifs025`), AIFS (`ecmwf_aifs025_single`),
-  ICON (`icon_global`), GEM (`gem_global`), HRRR (`ncep_hrrr_conus`) and RGEM (`cmc_gem_rdps`).
-  `ncep_nam_conus` is not archived (every run tried back to 2026-11-20 was "not available"), but
-  its latest run works on the normal forecast API.
+  ICON (`icon_global`), GEM (`gem_global`), HRRR (`ncep_hrrr_conus`), RGEM (`cmc_gem_rdps`),
+  RRFS (`ncep_rrfs_conus`) and RRFS-NA (`ncep_rrfs_north_america`). NAM is not archived and has
+  stopped (see Known findings).
 - The latest run per model comes from `api.open-meteo.com/data/<domain>/static/meta.json`
   (`last_run_initialisation_time`, Unix seconds).
 - A request returns 7 days unless `forecast_days` asks for more; GFS with `forecast_days=16`
   returns all 384 hours, starting at the run start.
 - A 7-day run with about 77 variables (surface plus 12 requested levels) is about 75 KB and takes
-  1-2 s. Only 1000, 925, 850, 700, 600, 500, 400 and 300 hPa have data; 975, 950, 900 and 800 hPa
-  come back empty.
+  1-2 s. The Single Runs archive keeps 9 levels (1000, 925, 850, 700, 600, 500, 400, 300 and
+  250 hPa) for every archived model except `gem_global`, which has none; RRFS also keeps 200 hPa. The forecast API has more
+  for the latest run (every 25 hPa for GFS and HRRR), so the latest run may come from it instead.
 - Fields differ by model: ECMWF has no lifted index or freezing level; AIFS also lacks gusts and
   CAPE. Panels without data are hidden, never drawn as zeros.
 
 **M1 detail.** A model table (Open-Meteo id, `meta.json` domain, run hours, forecast length,
 archived or latest-only, CONUS-only flag). Run validation: a real run hour for that model, not in the
-future, inside the archive; NAM accepts only its latest run. Fetch the full run in °F, mph and
+future, inside the archive. Fetch the full run in °F, mph and
 inches. Return UTC valid times, hours since the run start, the place's time zone, the surface
 series, the levels that have data, and the fields that are missing; drop all-empty series. Cache
 past runs for 24 h and the latest run and `meta.json` for 10 min via `upstream.get_json` (errors
@@ -120,7 +129,7 @@ plus a free-text run field. Plotly from cdnjs at a pinned version; code in
 first 72 hours): temperature, dewpoint and feels-like; precipitation bars split into rain and snow
 plus a running total; low, mid and high cloud; wind and gusts with direction; sea-level pressure;
 CAPE and lifted index. The run is labeled in UTC and local time (for example "12Z Sun Nov 29
-(6 AM CST)"). HRRR and NAM outside CONUS show a clear message.
+(6 AM CST)"). HRRR and RRFS outside CONUS show a clear message (RRFS-NA covers them).
 
 **Risks.** A full run with pressure levels likely counts as 10-20 calls against the free tier's
 10,000 a day (past runs are cached). The Single Runs API is slower than the forecast API, so the page

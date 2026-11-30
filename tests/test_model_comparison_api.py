@@ -168,10 +168,17 @@ class TestModelDetailView:
 
     def test_model_detail_view_renders(self, client):
         """Test model detail page renders successfully."""
-        response = client.get(
-            reverse("weather:model-detail", kwargs={"model_name": "GFS"}),
-            {"latitude": 32.4910, "longitude": -95.3954, "forecast_days": 7},
-        )
+        mock_response = Mock()
+        mock_response.raise_for_status.return_value = None
+        mock_response.json.return_value = {
+            "timezone": "UTC",
+            "hourly": {"time": ["2026-08-25T00:00"], "temperature_2m": [70]},
+        }
+        with patch("requests.get", return_value=mock_response):
+            response = client.get(
+                reverse("weather:model-detail", kwargs={"model_name": "GFS"}),
+                {"latitude": 32.4910, "longitude": -95.3954, "forecast_days": 7},
+            )
 
         assert response.status_code == 200
         assert "model_name" in response.context
@@ -206,7 +213,7 @@ class TestModelDetailView:
     def _cache_model_data(model_name, hourly):
         max_days = {"NBM": 11, "ICON": 7, "GEM": 10}[model_name]
         cache.set(
-            f"model_detail:v4:{model_name}:det:30.0:-97.0:days:{max_days}",
+            f"model_detail:v5:{model_name}:det:30.0:-97.0:days:{max_days}",
             {"timezone": "UTC", "hourly": hourly},
         )
 
@@ -262,10 +269,11 @@ class TestModelDetailView:
 
     def test_model_detail_normalizes_parameters(self, client):
         cache.set(
-            "model_detail:v4:ICON:det:30.0:-97.0:days:7",
+            "model_detail:v5:ICON:det:30.0:-97.0:days:7",
             {
                 "timezone": "UTC",
                 "model_source": "cached",
+                "run_time": "2026-08-25T12:00:00+00:00",
                 "hourly": {"time": ["2026-08-25T12:00:00"]},
             },
         )
@@ -294,7 +302,7 @@ class TestModelDetailView:
             "2026-08-26T12:00:00+00:00",
         ]
         cache.set(
-            "model_detail:v4:GEM:det:30.0:-97.0:days:1",
+            "model_detail:v5:GEM:det:30.0:-97.0:days:1",
             {
                 "timezone": "UTC",
                 "hourly": {"time": times, "temperature_2m": [40, 41, 42]},

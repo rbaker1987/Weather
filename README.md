@@ -5,7 +5,7 @@ A Django web application for weather forecasting using the National Weather Serv
 ## Features
 
 - **Web Interface**: Home page with "use my location" or place search; the place is carried in the URL (`/weather/<lat>,<lon>/`)
-- **Model Comparison**: Compare forecasts from 8 weather models (GFS, ICON, ECMWF, AIFS, GEM, HRRR, NAM, RGEM)
+- **Model Comparison**: Compare forecasts from 10 weather models (GFS, ICON, ECMWF, AIFS, GEM, HRRR, RRFS, RRFS-NA, RGEM, NBM)
 - **Temporary Locations**: View full forecasts for any map coordinates without saving
 - **Animated Radar**: Interactive weather radar maps with play/pause controls and time scrubbing
 - **REST API**: Geocoding, hourly forecasts, model comparison, and climate analysis endpoints
@@ -109,7 +109,7 @@ mobile and desktop widths without obscuring the primary actions.
 - **Home**: Browser location weather with automatic geolocation
 - **Models**: Compare forecasts from multiple weather prediction models
   - **Global Models**: GFS (16-day), ICON (7-day), ECMWF (10-day), AIFS (10-day), GEM (10-day)
-  - **Regional Models**: HRRR (2-day), NAM (3-day), RGEM (2-day)
+  - **Regional Models**: HRRR (2-day), RRFS and RRFS-NA (84-hour; RRFS replaced NAM in Nov 2026), RGEM (2-day), NBM (11-day)
   - Interactive temperature and precipitation charts
   - Model-specific forecast day limits
 - **Places**: Search by city, ZIP code, or coordinates, or use your browser location
@@ -255,9 +255,9 @@ tests/                       # Unit tests
 
 ### Multi-Model Weather Comparison (NEW)
 
-- Compare forecasts from 8 weather prediction models on interactive charts
+- Compare forecasts from 10 weather prediction models on interactive charts
 - Global models: GFS (NOAA), ICON (DWD), ECMWF, AIFS, GEM (ECCC)
-- Regional high-resolution models: HRRR, NAM, RGEM
+- Regional high-resolution models: HRRR, RRFS, RRFS-NA, RGEM, NBM
 - Model-specific forecast day limits (2-16 days) with dynamic UI
 - Powered by Open-Meteo API for unified model access
 - Individual model detail pages with statistics and data export

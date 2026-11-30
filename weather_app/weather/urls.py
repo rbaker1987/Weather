@@ -1,6 +1,7 @@
 """URL configuration for weather app."""
 
-from django.urls import include, path, register_converter
+from django.urls import include, path, re_path, register_converter, reverse_lazy
+from django.views.generic import RedirectView
 
 from . import views
 from .api.climate_analysis_api import ClimateAnalysisAPIView, ClimateIndicesAPIView
@@ -91,6 +92,15 @@ urlpatterns = [
         name="regional-nm",
     ),
     path("models/", views.ModelsView.as_view(), name="models"),
+    # NAM was retired upstream on 2026-11-03 and replaced by RRFS; keep old links working.
+    re_path(
+        r"^models/[Nn][Aa][Mm]/$",
+        RedirectView.as_view(
+            url=reverse_lazy("weather:model-detail", kwargs={"model_name": "RRFS"}),
+            query_string=True,
+            permanent=True,
+        ),
+    ),
     path(
         "models/<str:model_name>/", views.ModelDetailView.as_view(), name="model-detail"
     ),

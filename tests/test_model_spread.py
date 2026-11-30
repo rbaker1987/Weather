@@ -115,13 +115,13 @@ def test_failed_and_skipped_models_are_reported_not_used():
     results = [
         _model("GFS", d2024_06_01=(80, 60, 0)),
         _model("ICON", d2024_06_01=(80, 60, 0)),
-        {"name": "NAM", "data": None, "error": "Timeout", "skipped": None},
+        {"name": "RRFS", "data": None, "error": "Timeout", "skipped": None},
         {"name": "HRRR", "data": None, "error": None, "skipped": "Outside domain"},
         {"name": "GEM", "data": {"hourly": {}}, "error": None, "skipped": None},
     ]
     summary = summarize_spread(results)
 
-    assert summary["models_failed"] == {"NAM": "Timeout", "GEM": "No data"}
+    assert summary["models_failed"] == {"RRFS": "Timeout", "GEM": "No data"}
     assert summary["models_skipped"] == ["HRRR"]
     assert summary["models_used"] == ["GFS", "ICON"]
 
