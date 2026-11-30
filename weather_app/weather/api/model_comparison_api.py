@@ -7,6 +7,7 @@ import requests
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from weather import model_runs
 from weather.upstream import get_json
 
 logger = logging.getLogger("weather")
@@ -116,6 +117,16 @@ class ModelComparisonAPIView(APIView):
             "Pragma": "no-cache",
         }
 
+        # Open-Meteo's series starts at local midnight, not at the run start, so the run
+        # comes from the model's metadata. Keying the cache by run means cached data is
+        # never labeled with a newer run, and a new run is fetched as soon as it appears.
+        try:
+            run = model_runs.latest_run(model_name)
+        except Exception as exc:  # a missing label must not cost the model's data
+            logger.warning(f"Run time lookup failed for {model_name}: {exc}")
+            run = None
+        run_time = run.isoformat() if run else None
+
         try:
             data = get_json(
                 config["url"],
@@ -124,6 +135,7 @@ class ModelComparisonAPIView(APIView):
                 timeout=10.0,
                 ttl=MODEL_CACHE_SECONDS,
                 cacheable=lambda payload: "error" not in payload,
+                cache_salt=run_time or "",
             )
 
             # Check for API errors
@@ -133,7 +145,13 @@ class ModelComparisonAPIView(APIView):
                 )
                 return {"name": model_name, "data": None, "error": data.get("reason")}
 
-            return {"name": model_name, "data": data, "error": None, "skipped": None}
+            return {
+                "name": model_name,
+                "data": data,
+                "error": None,
+                "skipped": None,
+                "run_time": run_time,
+            }
 
         except requests.Timeout:
             logger.error(f"Timeout fetching {model_name} data")

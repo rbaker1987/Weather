@@ -130,7 +130,10 @@ class TestModelComparisonAPI:
         """Test comparing multiple weather models."""
         models = ["GFS", "ICON", "ECMWF", "GEM"]
 
-        with patch("requests.get") as mock_get:
+        with (
+            patch("requests.get") as mock_get,
+            patch("weather.model_runs.latest_run", return_value=None),
+        ):
             mock_response = Mock()
             mock_response.status_code = 200
             mock_response.json.return_value = {
