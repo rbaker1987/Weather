@@ -100,6 +100,21 @@
     };
   }
 
+  // When clocks fall back, an hour repeats; nudge the repeat by 30 seconds so its
+  // bars do not stack onto the first one and lines do not double back.
+  function localTimes(isoTimes, timeZone) {
+    const toLocal = wallClock(timeZone);
+    const seen = new Set();
+    return isoTimes.map((iso) => {
+      let stamp = toLocal(iso);
+      if (seen.has(stamp)) {
+        stamp += ':30';
+      }
+      seen.add(stamp);
+      return stamp;
+    });
+  }
+
   function shortRunLabel(iso) {
     const date = new Date(iso);
     const day = formatter('UTC', {
@@ -523,13 +538,19 @@
       }
     }
     window.Plotly.relayout(chart, { 'xaxis.range': [x[0], x[end]] });
+    document.querySelectorAll('[data-range-hours]').forEach((button) => {
+      button.setAttribute(
+        'aria-pressed',
+        String(Number(button.dataset.rangeHours) === hours)
+      );
+    });
   }
 
   // ---- rendering -----------------------------------------------------------
 
   function render(data) {
     const timeZone = data.timezone || 'UTC';
-    const x = data.times.map(wallClock(timeZone));
+    const x = localTimes(data.times, timeZone);
     const panels = buildPanels(data.surface || {});
     if (!panels.length) {
       throw new Error('This run has no surface data to draw at this place.');
@@ -572,7 +593,11 @@
 
   // ---- data loading --------------------------------------------------------
 
+  let runsRequest = 0;
+
   async function loadRuns(model, selected) {
+    // A quick model change starts a new request; replies to older ones are ignored.
+    const request = ++runsRequest;
     runSelect.replaceChildren(new Option('Latest', ''));
     runsNote.textContent = '';
     try {
@@ -580,6 +605,9 @@
         `${root.dataset.runsUrl}?model=${encodeURIComponent(model)}`
       );
       const body = await response.json();
+      if (request !== runsRequest) {
+        return;
+      }
       if (!response.ok || body.status !== 'success') {
         throw new Error(body.error || 'unavailable');
       }
@@ -594,6 +622,9 @@
         `${model} runs are kept every ${body.cycle_hours} hours from 00Z, back to ` +
         `${body.archive_start}. The newest few may not be archived yet.`;
     } catch (err) {
+      if (request !== runsRequest) {
+        return;
+      }
       runsNote.textContent =
         'Recent runs could not be listed; you can still type a run.';
     }

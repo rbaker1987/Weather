@@ -88,17 +88,17 @@
   <div id="meteogramResult" class="card weather-card d-none">
     <div class="card-body">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <div>
+        <div aria-live="polite">
           <div class="meteogram-run-label fw-semibold" id="meteogramRunLabel"></div>
           <div class="text-muted small" id="meteogramDetails"></div>
         </div>
         <div class="btn-group btn-group-sm" role="group" aria-label="Time range">
-          <button type="button" class="btn btn-outline-secondary" data-range-hours="72">3 days</button>
-          <button type="button" class="btn btn-outline-secondary" data-range-hours="168">7 days</button>
-          <button type="button" class="btn btn-outline-secondary" data-range-hours="0">Whole run</button>
+          <button type="button" class="btn btn-outline-secondary" data-range-hours="72" aria-pressed="false">3 days</button>
+          <button type="button" class="btn btn-outline-secondary" data-range-hours="168" aria-pressed="false">7 days</button>
+          <button type="button" class="btn btn-outline-secondary" data-range-hours="0" aria-pressed="false">Whole run</button>
         </div>
       </div>
-      <div id="meteogramChart" class="meteogram-chart"></div>
+      <div id="meteogramChart" class="meteogram-chart" role="img" aria-label="Meteogram chart of the selected model run; the panels are described in their legends"></div>
       <p class="text-muted small mb-0 mt-2" id="meteogramMissing"></p>
     </div>
   </div>
@@ -111,6 +111,11 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/3.0.1/plotly-cartesian.min.js"></script>
+<script
+  src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/3.0.1/plotly-cartesian.min.js"
+  integrity="sha512-uSABX742BPFHa/S1Wr6OVz467JuU7OFk1zPPHZZatVv/5jU7avIRJLFoLxP9B0AQK3doRzTnYPBn57ocXFrHZA=="
+  crossorigin="anonymous"
+  referrerpolicy="no-referrer"
+></script>
 <script src="{% static 'weather/js/meteogram.js' %}"></script>
 {% endblock %}

@@ -62,6 +62,25 @@ class TestMeteogramPage:
         assert "<script>alert(1)</script>" not in html
         assert "&lt;script&gt;" in html
 
+    def test_the_initial_run_is_escaped_in_its_attribute(self, client):
+        response = client.get(_url(), {"run": '"><script>alert(1)</script>'})
+
+        html = response.content.decode()
+        assert '"><script>alert(1)</script>' not in html
+        assert 'data-initial-run="&quot;&gt;&lt;script&gt;' in html
+
+    def test_model_names_are_trimmed_and_case_insensitive(self, client):
+        response = client.get(_url(), {"model": " rrfs-na "})
+
+        assert response.context["initial_model"] == "RRFS-NA"
+        assert response.context["autoload"] is True
+
+    def test_plotly_is_loaded_with_an_integrity_hash(self, client):
+        html = client.get(_url()).content.decode()
+
+        assert 'integrity="sha512-' in html
+        assert 'crossorigin="anonymous"' in html
+
     def test_without_a_name_the_coordinates_label_the_place(self, client):
         response = client.get(_url())
 
