@@ -145,6 +145,11 @@
               </a>
             </li>
             <li class="nav-item">
+              <a class="nav-link" id="navMeteogram" href="{% url 'weather:home' %}" title="Pick a place first, then open its meteogram">
+                <i class="fas fa-chart-area"></i> Meteogram
+              </a>
+            </li>
+            <li class="nav-item">
               <a class="nav-link" href="{% url 'weather:regional-east-texas' %}">
                 <i class="fas fa-cloud-sun"></i> East Texas
               </a>
@@ -213,6 +218,23 @@
     <!-- Custom Weather JS -->
     <script src="{% static 'weather/js/weather.js' %}?v=2"></script>
     <script src="{% static 'weather/js/place_search.js' %}"></script>
+
+    <script>
+      // The Meteogram link opens the last place viewed in this browser (nothing is
+      // stored on the server); without one it goes home to pick a place.
+      (function () {
+        try {
+          const saved = JSON.parse(localStorage.getItem('weather:lastPlace') || 'null');
+          if (!saved || typeof saved.path !== 'string' || !saved.path.startsWith('/weather/')) return;
+          const [path, query] = saved.path.split('?');
+          const link = document.getElementById('navMeteogram');
+          link.href = path + 'meteogram/' + (query ? '?' + query : '');
+          link.title = 'Meteogram for ' + (saved.name || 'the last place');
+        } catch (err) {
+          // Storage unavailable or malformed: keep the link to the home page.
+        }
+      })();
+    </script>
 
     {% block extra_js %}{% endblock %}
   </body>

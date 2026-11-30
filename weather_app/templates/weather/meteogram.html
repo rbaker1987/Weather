@@ -1,0 +1,116 @@
+{% extends "weather/base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} - Ralph's Weather{% endblock %}
+
+{% block extra_css %}
+<style>
+  .meteogram-chart { min-height: 420px; }
+  .meteogram-run-label { font-size: 1.05rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+  <div class="col-12">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'weather:home' %}">Home</a></li>
+        <li class="breadcrumb-item">
+          <a href="{% url 'weather:place' coords=place_coords %}?name={{ location.display_name|urlencode }}">{{ location.display_name }}</a>
+        </li>
+        <li class="breadcrumb-item active">Meteogram</li>
+      </ol>
+    </nav>
+
+    <div class="page-header align-items-start">
+      <div>
+        <h1 class="display-6 mb-0">
+          <i class="fas fa-chart-area text-primary"></i> Model meteogram
+        </h1>
+        <p class="text-muted mb-0">
+          {{ location.display_name }} &middot; one model run, hour by hour, in local time
+        </p>
+      </div>
+      <div>
+        <a href="{% url 'weather:place' coords=place_coords %}?name={{ location.display_name|urlencode }}" class="btn btn-secondary">
+          <i class="fas fa-arrow-left"></i> Back to forecast
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div
+  id="meteogram"
+  data-api-url="{% url 'weather:meteogram' %}"
+  data-runs-url="{% url 'weather:meteogram-runs' %}"
+  data-latitude="{{ latitude }}"
+  data-longitude="{{ longitude }}"
+  data-place-name="{{ location.display_name }}"
+  data-place-path="{% url 'weather:place' coords=place_coords %}"
+  data-initial-run="{{ initial_run }}"
+  data-autoload="{{ autoload|yesno:'1,' }}"
+>
+  <div class="card weather-card mb-3">
+    <div class="card-body">
+      <form id="meteogramForm" class="row g-2 align-items-end">
+        <div class="col-12 col-md-3">
+          <label for="meteogramModel" class="form-label">Model</label>
+          <select id="meteogramModel" class="form-select">
+            {% for name in models %}
+            <option value="{{ name }}"{% if name == initial_model %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-4">
+          <label for="meteogramRun" class="form-label">Run</label>
+          <select id="meteogramRun" class="form-select">
+            <option value="">Latest</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-3">
+          <label for="meteogramRunText" class="form-label">Or type a run (UTC)</label>
+          <input id="meteogramRunText" class="form-control" type="text" placeholder="2026-11-30T12" autocomplete="off">
+        </div>
+        <div class="col-12 col-md-2 d-grid">
+          <button id="meteogramSubmit" type="submit" class="btn btn-primary">
+            <i class="fas fa-play"></i> Run
+          </button>
+        </div>
+      </form>
+      <p class="form-text mb-0 mt-2" id="meteogramRunsNote"></p>
+    </div>
+  </div>
+
+  <div id="meteogramStatus" class="mb-3" aria-live="polite"></div>
+
+  <div id="meteogramResult" class="card weather-card d-none">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div>
+          <div class="meteogram-run-label fw-semibold" id="meteogramRunLabel"></div>
+          <div class="text-muted small" id="meteogramDetails"></div>
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Time range">
+          <button type="button" class="btn btn-outline-secondary" data-range-hours="72">3 days</button>
+          <button type="button" class="btn btn-outline-secondary" data-range-hours="168">7 days</button>
+          <button type="button" class="btn btn-outline-secondary" data-range-hours="0">Whole run</button>
+        </div>
+      </div>
+      <div id="meteogramChart" class="meteogram-chart"></div>
+      <p class="text-muted small mb-0 mt-2" id="meteogramMissing"></p>
+    </div>
+  </div>
+
+  <p class="text-muted small mt-3">
+    Model data from <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>. Past runs come from
+    its run archive; the newest run comes from its forecast service. Times are local to the place.
+  </p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/3.0.1/plotly-cartesian.min.js"></script>
+<script src="{% static 'weather/js/meteogram.js' %}"></script>
+{% endblock %}

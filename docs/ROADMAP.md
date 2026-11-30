@@ -87,7 +87,7 @@ Order: Track M, then C5 and D3, with F as filler.
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---- |
 | M0  | Fix the run time in `ModelDetailView` (use the model's `meta.json`); report whether its precipitation-type classifier runs on missing levels | -          | S    |
 | M1  | `meteogram.py` service, `/api/meteogram/` and `/api/meteogram/runs/` (built, see below)                                                      | -          | M    |
-| M2  | Meteogram page with place, model and run pickers and the surface panels; links from the place page and the navigation                        | M1         | M    |
+| M2  | Meteogram page with place, model and run pickers and the surface panels; links from the place page and the navigation (built)                | M1         | M    |
 | M3  | Time-height cross-section: humidity shading, temperature contours with a bold 32°F line, wind arrows by level                                | M2         | M    |
 | M4  | Run-trend overlay: the last few runs on temperature and precipitation (optional)                                                             | M2         | S-M  |
 | M5  | Redirect `/models/<name>/` to the meteogram and remove `ModelDetailView`; decide what to keep of its precipitation-type logic                | M3         | M    |
@@ -126,18 +126,23 @@ run time from `meta.json` for 60 s). 400 for bad input, 404 with a reason for an
 place outside the model, 502 on upstream failure, 60 requests per hour per IP.
 `/api/meteogram/runs/?model=` lists the last 7 days of runs, newest first (240 per hour per IP).
 
-**M2 detail.** `/weather/<lat>,<lon>/meteogram/?name=&model=&run=`. Nothing is fetched until the
-user presses Run; the URL then updates so the view can be shared. Run picker: recent-runs dropdown
-plus a free-text run field. Plotly from cdnjs at a pinned version; code in
-`static/weather/js/meteogram.js`. Panels on one shared time axis (place's local time, opening on the
-first 72 hours): temperature, dewpoint and feels-like; precipitation bars split into rain and snow
-plus a running total; low, mid and high cloud; wind and gusts with direction; sea-level pressure;
-CAPE and lifted index. The run is labeled in UTC and local time (for example "12Z Sun Nov 29
-(6 AM CST)"). HRRR and RRFS outside CONUS show a clear message (RRFS-NA covers them).
+**M2 (built).** `/weather/<lat>,<lon>/meteogram/?name=&model=&run=` (`MeteogramView`,
+`meteogram.html`, `static/weather/js/meteogram.js`). Nothing is fetched until the user presses Run,
+except that a URL that names a model (a shared view) loads at once; the URL then carries the model and
+the exact run. Run picker: the recent-runs dropdown plus a free-text run field. Plotly 3.0.1
+`plotly-cartesian` from cdnjs (it also has the heatmap and contour traces M3 needs). Panels on one time
+axis in the place's local time, opening on the first 72 hours (3 days, 7 days and whole-run buttons):
+temperature, dewpoint and feels-like with a 32°F line; precipitation bars split into rain and
+snow/ice (liquid) plus running totals of precipitation and snowfall; low, mid and high cloud (total
+cloud when the layers are missing); wind and gusts with direction arrows; sea-level pressure; CAPE and
+lifted index. Each panel has its own legend, titled with the panel name. Panels without data are
+hidden and the missing fields are listed. The run is labeled in UTC and local time ("12Z Mon, Nov 30
+(Mon, 6 AM CST)"). A place outside a regional model gets the API's message plus which models cover it.
+Linked from the place page header and a Meteogram nav item (the last place viewed in this browser).
 
 **Risks.** A full run with pressure levels likely counts as 10-20 calls against the free tier's
 10,000 a day (past runs are cached). The Single Runs API is slower than the forecast API, so the page
-needs a loading state. Plotly adds about 1 MB compressed on this page.
+needs a loading state. Plotly's cartesian build is 1.3 MB (about 450 KB compressed), on this page only.
 
 ### Track C: climate analysis
 
