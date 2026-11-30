@@ -23,15 +23,15 @@ META_URL = "https://api.open-meteo.com/data/{domain}/static/meta.json"
 META_CACHE_SECONDS = 60
 
 # The Open-Meteo domain behind each model name the app shows. Checked 2026-11-30: the
-# GEM domains moved to the "_15km" / "_10km" names (the old ones stopped in May 2026),
-# and NAM stopped updating on 2026-11-03 upstream, so its run time shows that.
+# GEM domains moved to the "_15km" / "_10km" names (the old ones stopped in May 2026).
 META_DOMAINS = {
     "GFS": "ncep_gfs025",
     "ICON": "dwd_icon",
     "ECMWF": "ecmwf_ifs025",
     "GEM": "cmc_gem_gdps_15km",
     "HRRR": "ncep_hrrr_conus",
-    "NAM": "ncep_nam_conus",
+    "RRFS": "ncep_rrfs_conus",
+    "RRFS-NA": "ncep_rrfs_north_america",
     "RGEM": "cmc_gem_rdps_10km",
     "NBM": "ncep_nbm_conus",
 }

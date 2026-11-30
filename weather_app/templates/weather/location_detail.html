@@ -1529,11 +1529,11 @@
         container.replaceChildren(loadingWrap);
 
       try {
-          // Fetch 3-day forecast from GFS, NAM, ECMWF, and Canadian GEM
+          // Fetch 3-day forecast from GFS, RRFS, ECMWF, and Canadian GEM
           const modelConfigs = [
               { name: 'GFS', url: `https://api.open-meteo.com/v1/gfs?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto&forecast_days=3` },
-              // Request 4 days from NAM and include hourly to backfill missing daily rows
-              { name: 'NAM', url: `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&hourly=temperature_2m,precipitation&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto&forecast_days=4&models=ncep_nam_conus` },
+              // Request 4 days from RRFS and include hourly to backfill missing daily rows
+              { name: 'RRFS', url: `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&hourly=temperature_2m,precipitation&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto&forecast_days=4&models=ncep_rrfs_conus` },
               { name: 'ECMWF', url: `https://api.open-meteo.com/v1/ecmwf?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto&forecast_days=3` },
               { name: 'GEM', url: `https://api.open-meteo.com/v1/gem?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=auto&forecast_days=3` }
           ];
@@ -1573,7 +1573,7 @@
 
   function displayModelComparison(modelData, container) {
       const gfsData = modelData.GFS;
-      const namData = modelData.NAM;
+      const rrfsData = modelData.RRFS;
       const ecmwfData = modelData.ECMWF;
       const gemData = modelData.GEM;
 
@@ -1593,30 +1593,30 @@
       const gfsMinTemp = gfsData.daily.temperature_2m_min;
       const gfsPrecip = gfsData.daily.precipitation_sum;
 
-      const namDailyMax = namData?.daily?.temperature_2m_max || [];
-      const namDailyMin = namData?.daily?.temperature_2m_min || [];
-      const namDailyPrecip = namData?.daily?.precipitation_sum || [];
+      const rrfsDailyMax = rrfsData?.daily?.temperature_2m_max || [];
+      const rrfsDailyMin = rrfsData?.daily?.temperature_2m_min || [];
+      const rrfsDailyPrecip = rrfsData?.daily?.precipitation_sum || [];
 
-      // Derive missing NAM daily values from hourly if available (NAM often returns <3 daily rows)
-      const namHourly = namData?.hourly;
-      const namHourTimes = namHourly?.time || [];
-      const namHourTemps = namHourly?.temperature_2m || [];
-      const namHourPrecip = namHourly?.precipitation || [];
-      const namDerived = {};
-      if (namHourTimes.length) {
-          for (let i = 0; i < namHourTimes.length; i++) {
-              const tIso = namHourTimes[i];
+      // Derive missing RRFS daily values from hourly (its 84-hour runs leave the last day partial)
+      const rrfsHourly = rrfsData?.hourly;
+      const rrfsHourTimes = rrfsHourly?.time || [];
+      const rrfsHourTemps = rrfsHourly?.temperature_2m || [];
+      const rrfsHourPrecip = rrfsHourly?.precipitation || [];
+      const rrfsDerived = {};
+      if (rrfsHourTimes.length) {
+          for (let i = 0; i < rrfsHourTimes.length; i++) {
+              const tIso = rrfsHourTimes[i];
               const d = tIso.split('T')[0];
-              const temp = namHourTemps[i];
-              const prec = namHourPrecip?.[i] ?? 0;
-              if (!namDerived[d]) {
-                  namDerived[d] = { tmax: -Infinity, tmin: Infinity, psum: 0 };
+              const temp = rrfsHourTemps[i];
+              const prec = rrfsHourPrecip?.[i] ?? 0;
+              if (!rrfsDerived[d]) {
+                  rrfsDerived[d] = { tmax: -Infinity, tmin: Infinity, psum: 0 };
               }
               if (temp !== null && temp !== undefined) {
-                  if (temp > namDerived[d].tmax) namDerived[d].tmax = temp;
-                  if (temp < namDerived[d].tmin) namDerived[d].tmin = temp;
+                  if (temp > rrfsDerived[d].tmax) rrfsDerived[d].tmax = temp;
+                  if (temp < rrfsDerived[d].tmin) rrfsDerived[d].tmin = temp;
               }
-              if (prec !== null && prec !== undefined) namDerived[d].psum += prec;
+              if (prec !== null && prec !== undefined) rrfsDerived[d].psum += prec;
           }
       }
 
@@ -1647,7 +1647,7 @@
 
       const modelHeaders = [
           { label: 'GFS', className: 'text-center bg-primary text-white' },
-          { label: 'NAM', className: 'text-center bg-info text-dark' },
+          { label: 'RRFS', className: 'text-center bg-info text-dark' },
           { label: 'ECMWF', className: 'text-center bg-success text-white' },
           { label: 'GEM', className: 'text-center bg-danger text-white' },
       ];
@@ -1702,10 +1702,10 @@
           const date = new Date(year, month - 1, day);
           const dateStr = date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-          const namDateKey = dates[i];
-          const namMax = namDailyMax[i] ?? namDerived[namDateKey]?.tmax;
-          const namMin = namDailyMin[i] ?? namDerived[namDateKey]?.tmin;
-          const namPcp = namDailyPrecip[i] ?? namDerived[namDateKey]?.psum;
+          const rrfsDateKey = dates[i];
+          const rrfsMax = rrfsDailyMax[i] ?? rrfsDerived[rrfsDateKey]?.tmax;
+          const rrfsMin = rrfsDailyMin[i] ?? rrfsDerived[rrfsDateKey]?.tmin;
+          const rrfsPcp = rrfsDailyPrecip[i] ?? rrfsDerived[rrfsDateKey]?.psum;
 
           const row = document.createElement('tr');
 
@@ -1724,14 +1724,14 @@
           gfsPcpTd.textContent = formatPrecip(gfsPrecip[i]);
           row.appendChild(gfsPcpTd);
 
-          const namMaxFmt = formatTemp(namMax);
-          const namMinFmt = formatTemp(namMin);
-          row.appendChild(buildTempCell(namMaxFmt, namMinFmt));
+          const rrfsMaxFmt = formatTemp(rrfsMax);
+          const rrfsMinFmt = formatTemp(rrfsMin);
+          row.appendChild(buildTempCell(rrfsMaxFmt, rrfsMinFmt));
 
-          const namPcpTd = document.createElement('td');
-          namPcpTd.className = 'text-center';
-          namPcpTd.textContent = formatPrecip(namPcp);
-          row.appendChild(namPcpTd);
+          const rrfsPcpTd = document.createElement('td');
+          rrfsPcpTd.className = 'text-center';
+          rrfsPcpTd.textContent = formatPrecip(rrfsPcp);
+          row.appendChild(rrfsPcpTd);
 
           const ecmwfMaxFmt = formatTemp(ecmwfMaxTemp[i]);
           const ecmwfMinFmt = formatTemp(ecmwfMinTemp[i]);
@@ -1763,7 +1763,7 @@
       const infoIcon = document.createElement('i');
       infoIcon.className = 'fas fa-info-circle';
       info.appendChild(infoIcon);
-      info.appendChild(document.createTextNode(' Data from Open-Meteo API. GFS (NOAA), NAM (NOAA), ECMWF (European Centre), GEM (Canadian).'));
+      info.appendChild(document.createTextNode(' Data from Open-Meteo API. GFS (NOAA), RRFS (NOAA), ECMWF (European Centre), GEM (Canadian).'));
 
       container.replaceChildren(tableWrapper, info);
   }

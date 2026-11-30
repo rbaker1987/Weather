@@ -47,10 +47,16 @@ class ModelComparisonAPIView(APIView):
             "max_days": 2,
             "models": "ncep_hrrr_conus",
         },
-        "NAM": {
+        # RRFS replaced NAM on 2026-11-03: 84 h from the 00/06/12/18Z runs.
+        "RRFS": {
             "url": "https://api.open-meteo.com/v1/forecast",
-            "max_days": 3,
-            "models": "ncep_nam_conus",
+            "max_days": 4,
+            "models": "ncep_rrfs_conus",
+        },
+        "RRFS-NA": {
+            "url": "https://api.open-meteo.com/v1/forecast",
+            "max_days": 4,
+            "models": "ncep_rrfs_north_america",
         },
         "RGEM": {
             "url": "https://api.open-meteo.com/v1/gem",

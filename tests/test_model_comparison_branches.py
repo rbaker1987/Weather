@@ -86,9 +86,9 @@ def test_fetch_all_models_preserves_requested_order(view):
         "fetch_model_data",
         side_effect=lambda model, _lat, _lon, _days: {"name": model},
     ):
-        result = view.fetch_all_models(["GFS", "ICON", "NAM"], 30, -97, 7)
+        result = view.fetch_all_models(["GFS", "ICON", "RRFS"], 30, -97, 7)
 
-    assert [item["name"] for item in result] == ["GFS", "ICON", "NAM"]
+    assert [item["name"] for item in result] == ["GFS", "ICON", "RRFS"]
 
 
 @pytest.mark.parametrize(

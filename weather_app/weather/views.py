@@ -213,10 +213,16 @@ class ModelDetailView(TemplateView):
             "models": "ncep_hrrr_conus",
             "max_days": 2,
         },
-        "NAM": {
+        # RRFS replaced NAM on 2026-11-03: 84 h from the 00/06/12/18Z runs.
+        "RRFS": {
             "url": "https://api.open-meteo.com/v1/forecast",
-            "models": "ncep_nam_conus",
-            "max_days": 3,
+            "models": "ncep_rrfs_conus",
+            "max_days": 4,
+        },
+        "RRFS-NA": {
+            "url": "https://api.open-meteo.com/v1/forecast",
+            "models": "ncep_rrfs_north_america",
+            "max_days": 4,
         },
         "RGEM": {
             "url": "https://api.open-meteo.com/v1/gem",
@@ -1323,44 +1329,6 @@ class ModelDetailView(TemplateView):
                         logger.info(
                             f"Using surface temperature-based precip type and SLR for {model_name} (no atmospheric levels, no probabilities)"
                         )
-
-                    # Debug snapshot for NAM to verify per-hour classification and temps
-                    if model_name == "NAM" and data["hourly"]:
-                        try:
-                            sample_n = 12
-                            pt = (data["hourly"].get("precip_type") or [])[:sample_n]
-                            slr_sample = (
-                                data["hourly"].get("snow_liquid_ratio") or []
-                            )[:sample_n]
-                            t2m_f = (data["hourly"].get("temperature_2m") or [])[
-                                :sample_n
-                            ]
-                            t2m_c = [f_to_c_local(v) for v in t2m_f]
-                            rp = (data["hourly"].get("rain_probability") or [])[
-                                :sample_n
-                            ]
-                            sp = (data["hourly"].get("snowfall_probability") or [])[
-                                :sample_n
-                            ]
-                            frp = (
-                                data["hourly"].get("freezing_rain_probability") or []
-                            )[:sample_n]
-                            ipp = (data["hourly"].get("ice_pellets_probability") or [])[
-                                :sample_n
-                            ]
-                            logger.info(
-                                "NAM debug sample: precip_type=%s, slr=%s, t2m_f=%s, t2m_c=%s, rain_prob=%s, snow_prob=%s, frz_prob=%s, ice_prob=%s",
-                                pt,
-                                slr_sample,
-                                t2m_f,
-                                t2m_c,
-                                rp,
-                                sp,
-                                frp,
-                                ipp,
-                            )
-                        except Exception as debug_exc:
-                            logger.warning(f"NAM debug snapshot failed: {debug_exc}")
                 except Exception as e:
                     logger.warning(f"Failed to classify precip types: {e}")
 

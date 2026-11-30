@@ -130,10 +130,18 @@
         </div>
     </div>
     <div class="col-12 col-sm-6 col-lg-3">
-        <div class="model-card" id="model-nam" data-model="NAM" onclick="cardClick(event)">
+        <div class="model-card" id="model-rrfs" data-model="RRFS" onclick="cardClick(event)">
             <h6>
-                <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="NAM" onchange="onModelSelectionChange()">
-                NAM <span class="badge bg-primary model-badge">NOAA (US)</span>
+                <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="RRFS" onchange="onModelSelectionChange()">
+                RRFS <span class="badge bg-primary model-badge">NOAA (US)</span>
+            </h6>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="model-card" id="model-rrfs-na" data-model="RRFS-NA" onclick="cardClick(event)">
+            <h6>
+                <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="RRFS-NA" onchange="onModelSelectionChange()">
+                RRFS-NA <span class="badge bg-primary model-badge">NOAA (N. America)</span>
             </h6>
         </div>
     </div>
@@ -249,7 +257,8 @@ function getModelDomRefs(modelName) {
         'AIFS': 'model-aifs',
         'GEM': 'model-gem',
         'HRRR': 'model-hrrr',
-        'NAM': 'model-nam',
+        'RRFS': 'model-rrfs',
+        'RRFS-NA': 'model-rrfs-na',
         'RGEM': 'model-gem-regional',
         'NBM': 'model-nbm'
     };
@@ -333,7 +342,8 @@ async function loadModelData() {
                     'AIFS': 'model-aifs',
                     'GEM': 'model-gem',
                     'HRRR': 'model-hrrr',
-                    'NAM': 'model-nam',
+                    'RRFS': 'model-rrfs',
+                    'RRFS-NA': 'model-rrfs-na',
                     'RGEM': 'model-gem-regional',
                     'NBM': 'model-nbm'
                 };
@@ -393,7 +403,8 @@ const MODEL_CARD_IDS = {
     'AIFS': 'model-aifs',
     'GEM': 'model-gem',
     'HRRR': 'model-hrrr',
-    'NAM': 'model-nam',
+    'RRFS': 'model-rrfs',
+    'RRFS-NA': 'model-rrfs-na',
     'RGEM': 'model-gem-regional',
     'NBM': 'model-nbm'
 };
@@ -599,7 +610,8 @@ function refreshChartWithClimateNormals(modelData, avgHighTemp, avgLowTemp) {
     const aifsTemp = modelData.AIFS?.hourly?.[tempField] || [];
     const gemTemp = modelData.GEM?.hourly?.[tempField] || [];
     const hrrrTemp = modelData.HRRR?.hourly?.[tempField] || [];
-    const namTemp = modelData.NAM?.hourly?.[tempField] || [];
+    const rrfsTemp = modelData.RRFS?.hourly?.[tempField] || [];
+    const rrfsNaTemp = modelData['RRFS-NA']?.hourly?.[tempField] || [];
     const rgemTemp = modelData.RGEM?.hourly?.[tempField] || [];
     const nbmTemp = modelData.NBM?.hourly?.[tempField] || [];
 
@@ -610,7 +622,8 @@ function refreshChartWithClimateNormals(modelData, avgHighTemp, avgLowTemp) {
     const aifsPrec = modelData.AIFS?.hourly?.precipitation || [];
     const gemPrec = modelData.GEM?.hourly?.precipitation || [];
     const hrrrPrec = modelData.HRRR?.hourly?.precipitation || [];
-    const namPrec = modelData.NAM?.hourly?.precipitation || [];
+    const rrfsPrec = modelData.RRFS?.hourly?.precipitation || [];
+    const rrfsNaPrec = modelData['RRFS-NA']?.hourly?.precipitation || [];
     const rgemPrec = modelData.RGEM?.hourly?.precipitation || [];
     const nbmPrec = modelData.NBM?.hourly?.precipitation || [];
 
@@ -622,7 +635,8 @@ function refreshChartWithClimateNormals(modelData, avgHighTemp, avgLowTemp) {
     const sampledAifsTemp = aifsTemp.filter((_, i) => i % 3 === 0);
     const sampledGemTemp = gemTemp.filter((_, i) => i % 3 === 0);
     const sampledHrrrTemp = hrrrTemp.filter((_, i) => i % 3 === 0);
-    const sampledNamTemp = namTemp.filter((_, i) => i % 3 === 0);
+    const sampledRrfsTemp = rrfsTemp.filter((_, i) => i % 3 === 0);
+    const sampledRrfsNaTemp = rrfsNaTemp.filter((_, i) => i % 3 === 0);
     const sampledRgemTemp = rgemTemp.filter((_, i) => i % 3 === 0);
     const sampledNbmTemp = nbmTemp.filter((_, i) => i % 3 === 0);
 
@@ -633,7 +647,8 @@ function refreshChartWithClimateNormals(modelData, avgHighTemp, avgLowTemp) {
     const sampledAifsPrec = aifsPrec.filter((_, i) => i % 3 === 0);
     const sampledGemPrec = gemPrec.filter((_, i) => i % 3 === 0);
     const sampledHrrrPrec = hrrrPrec.filter((_, i) => i % 3 === 0);
-    const sampledNamPrec = namPrec.filter((_, i) => i % 3 === 0);
+    const sampledRrfsPrec = rrfsPrec.filter((_, i) => i % 3 === 0);
+    const sampledRrfsNaPrec = rrfsNaPrec.filter((_, i) => i % 3 === 0);
     const sampledRgemPrec = rgemPrec.filter((_, i) => i % 3 === 0);
     const sampledNbmPrec = nbmPrec.filter((_, i) => i % 3 === 0);
 
@@ -693,7 +708,8 @@ function refreshChartWithClimateNormals(modelData, avgHighTemp, avgLowTemp) {
     ];
     const regionalTempDatasets = [
         { label: 'HRRR Temp', data: sampledHrrrTemp, borderColor: '#6610f2', backgroundColor: 'rgba(102, 16, 242, 0.1)', tension: 0.4, borderDash: [5, 5], spanGaps: true, borderWidth: 2, type: 'line', yAxisID: 'y' },
-        { label: 'NAM Temp', data: sampledNamTemp, borderColor: '#20c997', backgroundColor: 'rgba(32, 201, 151, 0.1)', tension: 0.4, borderDash: [5, 5], spanGaps: true, borderWidth: 2, type: 'line', yAxisID: 'y' },
+        { label: 'RRFS Temp', data: sampledRrfsTemp, borderColor: '#20c997', backgroundColor: 'rgba(32, 201, 151, 0.1)', tension: 0.4, borderDash: [5, 5], spanGaps: true, borderWidth: 2, type: 'line', yAxisID: 'y' },
+        { label: 'RRFS-NA Temp', data: sampledRrfsNaTemp, borderColor: '#fd7e14', backgroundColor: 'rgba(253, 126, 20, 0.1)', tension: 0.4, borderDash: [5, 5], spanGaps: true, borderWidth: 2, type: 'line', yAxisID: 'y' },
         { label: 'RGEM Temp', data: sampledRgemTemp, borderColor: '#6c757d', backgroundColor: 'rgba(108, 117, 125, 0.1)', tension: 0.4, borderDash: [5, 5], spanGaps: true, borderWidth: 2, type: 'line', yAxisID: 'y' },
         { label: 'NBM Temp', data: sampledNbmTemp, borderColor: '#0dcaf0', backgroundColor: 'rgba(13, 202, 240, 0.1)', tension: 0.4, borderDash: [5, 5], spanGaps: true, borderWidth: 2, type: 'line', yAxisID: 'y' }
     ];
@@ -708,7 +724,8 @@ function refreshChartWithClimateNormals(modelData, avgHighTemp, avgLowTemp) {
     ];
     const regionalPrecipDatasets = [
         { label: 'HRRR Precip', data: sampledHrrrPrec, borderColor: '#6610f2', backgroundColor: 'rgba(102, 16, 242, 0.3)', type: 'bar', yAxisID: 'y1', spanGaps: true },
-        { label: 'NAM Precip', data: sampledNamPrec, borderColor: '#20c997', backgroundColor: 'rgba(32, 201, 151, 0.3)', type: 'bar', yAxisID: 'y1', spanGaps: true },
+        { label: 'RRFS Precip', data: sampledRrfsPrec, borderColor: '#20c997', backgroundColor: 'rgba(32, 201, 151, 0.3)', type: 'bar', yAxisID: 'y1', spanGaps: true },
+        { label: 'RRFS-NA Precip', data: sampledRrfsNaPrec, borderColor: '#fd7e14', backgroundColor: 'rgba(253, 126, 20, 0.3)', type: 'bar', yAxisID: 'y1', spanGaps: true },
         { label: 'RGEM Precip', data: sampledRgemPrec, borderColor: '#6c757d', backgroundColor: 'rgba(108, 117, 125, 0.3)', type: 'bar', yAxisID: 'y1', spanGaps: true },
         { label: 'NBM Precip', data: sampledNbmPrec, borderColor: '#0dcaf0', backgroundColor: 'rgba(13, 202, 240, 0.3)', type: 'bar', yAxisID: 'y1', spanGaps: true }
     ];
