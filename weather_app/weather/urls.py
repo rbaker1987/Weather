@@ -76,6 +76,11 @@ urlpatterns = [
     path("temp-location/", views.TempLocationView.as_view(), name="temp-location"),
     path("weather/<coords:coords>/", views.PlaceView.as_view(), name="place"),
     path(
+        "weather/<coords:coords>/meteogram/",
+        views.MeteogramView.as_view(),
+        name="meteogram-page",
+    ),
+    path(
         "weather/<coords:coords>/panel/<str:panel>/",
         views.PlacePanelView.as_view(),
         name="place-fragment",

@@ -10,7 +10,7 @@ from django.shortcuts import render
 from django.views import View
 from django.views.generic import TemplateView
 
-from . import model_runs
+from . import meteogram, model_runs
 from .place_service import (
     PANELS,
     build_place,
@@ -138,6 +138,43 @@ class PlaceView(PlacePageMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         lat, _, lon = kwargs["coords"].partition(",")
         return _place_context(context, lat, lon, self.request.GET.get("name"))
+
+
+class MeteogramView(PlacePageMixin, TemplateView):
+    """One model run at a place as a meteogram: /weather/<lat>,<lon>/meteogram/.
+
+    The page itself makes no upstream call; it loads the run from ``/api/meteogram/``
+    when the user presses Run, or right away when the URL already names a model.
+    """
+
+    template_name = "weather/meteogram.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        lat, _, lon = kwargs["coords"].partition(",")
+        try:
+            latitude, longitude = validate_coordinates(lat, lon)
+        except ValueError:
+            context["error"] = "Latitude and longitude are required and must be valid"
+            context["page_title"] = "Meteogram"
+            return context
+
+        place = build_place(latitude, longitude, self.request.GET.get("name"))
+        requested = (self.request.GET.get("model") or "").strip().upper()
+        context.update(
+            {
+                "location": place,
+                "latitude": latitude,
+                "longitude": longitude,
+                "place_coords": f"{latitude:.6f},{longitude:.6f}",
+                "models": list(meteogram.MODELS),
+                "initial_model": requested if requested in meteogram.MODELS else "GFS",
+                "autoload": requested in meteogram.MODELS,
+                "initial_run": self.request.GET.get("run", ""),
+                "page_title": f"Meteogram - {place.display_name}",
+            }
+        )
+        return context
 
 
 class PlacePanelView(View):
