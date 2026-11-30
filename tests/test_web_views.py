@@ -16,3 +16,13 @@ class TestHomeView:
         assert 'id="placeUseMyLocation"' in content
         assert reverse("weather:geocode") in content
         assert "location_ids" not in client.session
+
+    def test_every_home_card_is_clickable(self, client):
+        content = client.get(reverse("weather:home")).content.decode()
+
+        for name in ("regional-east-texas", "regional-nm", "models", "meteogram-start"):
+            assert (
+                f'<a href="{reverse(f"weather:{name}")}" class="text-decoration-none">'
+                in content
+            )
+        assert "data-use-my-location" in content

@@ -1,0 +1,22 @@
+{% extends "weather/base.html" %}
+{% block title %}Model meteogram - Ralph's Weather{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-9">
+    <div class="text-center mb-4">
+      <h1 class="display-5"><i class="fas fa-chart-area text-primary"></i> Model meteogram</h1>
+      <p class="lead text-muted">
+        Pick a place to see one model run there hour by hour: temperature, precipitation, cloud,
+        wind, pressure and the atmosphere above, from GFS, ECMWF, ICON, HRRR, RRFS and more.
+      </p>
+    </div>
+
+    {% include "weather/components/place_search.html" with place_suffix="meteogram/" %}
+
+    <div id="lastPlaceMeteogram" class="alert alert-light border d-none">
+      <i class="fas fa-history text-primary"></i>
+      Last place on this device: <a href="#"></a>
+    </div>
+  </div>
+</div>
+{% endblock %}

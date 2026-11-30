@@ -95,6 +95,25 @@ class TestMeteogramPage:
 
 
 @pytest.mark.django_db
+class TestMeteogramStartPage:
+    def test_offers_a_place_search_that_opens_the_meteogram(self, client):
+        with patch("requests.get") as get:
+            response = client.get(reverse("weather:meteogram-start"))
+
+        get.assert_not_called()
+        assert response.status_code == 200
+        html = response.content.decode()
+        assert 'id="placeSearch"' in html
+        assert 'data-place-suffix="meteogram/"' in html
+        assert 'id="lastPlaceMeteogram"' in html
+
+    def test_the_home_page_search_still_opens_the_forecast(self, client):
+        html = client.get(reverse("weather:home")).content.decode()
+
+        assert 'data-place-suffix=""' in html
+
+
+@pytest.mark.django_db
 class TestLinks:
     def test_the_place_page_links_to_its_meteogram(self, client):
         response = client.get(
@@ -108,5 +127,6 @@ class TestLinks:
         response = client.get(reverse("weather:home"))
 
         html = response.content.decode()
-        assert 'id="navMeteogram"' in html
+        # Without a saved place (read in the browser) it opens the start page.
+        assert 'id="navMeteogram" href="/meteogram/"' in html
         assert "weather/js/last_place.js" in html

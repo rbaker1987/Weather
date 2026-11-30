@@ -1,5 +1,10 @@
 {% extends "weather/base.html" %}
 {% block title %}Weather Home{% endblock %}
+{% block extra_css %}
+<style>
+  .home-card-button { font: inherit; color: inherit; cursor: pointer; }
+</style>
+{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-12 col-lg-9">
@@ -43,26 +48,41 @@
 
     <div class="row g-3">
       <div class="col-md-6">
-        <div class="card weather-card h-100">
+        {# Runs the same lookup as the "Use my location" button next to the search box. #}
+        <button type="button" class="card weather-card h-100 w-100 p-0 text-start home-card-button" data-use-my-location>
           <div class="card-body">
-            <h5 class="card-title"><i class="fas fa-location-arrow text-primary"></i> Use my location</h5>
+            <h5 class="card-title text-primary"><i class="fas fa-location-arrow"></i> Use my location</h5>
             <p class="card-text text-muted mb-0">
               Your browser shares your coordinates only to build the forecast link.
               Nothing is saved on the server.
             </p>
           </div>
-        </div>
+        </button>
       </div>
       <div class="col-md-6">
-        <div class="card weather-card h-100">
-          <div class="card-body">
-            <h5 class="card-title"><i class="fas fa-chart-line text-primary"></i> Compare models</h5>
-            <p class="card-text text-muted mb-0">
-              See GFS, ICON, ECMWF, AIFS, GEM, HRRR, RRFS, and RGEM output for any place on the
-              <a href="{% url 'weather:models' %}">Models</a> page.
-            </p>
+        <a href="{% url 'weather:models' %}" class="text-decoration-none">
+          <div class="card weather-card h-100">
+            <div class="card-body">
+              <h5 class="card-title"><i class="fas fa-chart-line text-primary"></i> Compare models</h5>
+              <p class="card-text text-muted mb-0">
+                See GFS, ICON, ECMWF, AIFS, GEM, HRRR, RRFS, RGEM and NBM output side by side for any place.
+              </p>
+            </div>
           </div>
-        </div>
+        </a>
+      </div>
+      <div class="col-12">
+        <a href="{% url 'weather:meteogram-start' %}" class="text-decoration-none">
+          <div class="card weather-card h-100">
+            <div class="card-body">
+              <h5 class="card-title"><i class="fas fa-chart-area text-primary"></i> Model meteogram</h5>
+              <p class="card-text text-muted mb-0">
+                One model run at a place, hour by hour: temperature, precipitation, cloud, wind, pressure, the
+                atmosphere above you, and how the forecast changed from earlier runs.
+              </p>
+            </div>
+          </div>
+        </a>
       </div>
     </div>
   </div>
