@@ -1,4 +1,4 @@
-# Weather app roadmap (2026-11-18)
+# Weather app roadmap (2026-11-30)
 
 Constraint that shapes everything: Render **free** web service, no permanent DB, no paid services.
 Sleeping instance (cold starts), ephemeral disk, one worker. Every upgrade must be stateless-first.
@@ -16,36 +16,42 @@ Merged in PR #102 (stateless redesign + model comparison):
 - Model Agreement (`model_spread.py`, `/api/model-spread/`) and Recent Accuracy
   (`forecast_verification.py`, `/api/forecast-verification/`, temperature only, nearest NWS station).
 
-## Status (2026-11-19)
+Merged 2026-11-19 (the 2026-11-18 plan, tracks B to E):
 
-Built and pushed as PRs (dependent PRs are drafts until their predecessors merge). Stacks: B1 > B2 > radar > B3; C2 > C3 > C4 > E1; C1, NOMADS removal
-and the coordinates fix each stand alone.
+| Item                     | PR   | Notes                                                         |
+| ------------------------ | ---- | ------------------------------------------------------------- |
+| B1 panel JSON endpoints  | #103 | `/api/place/<panel>/`                                         |
+| B2 place page shell      | #104 | server-rendered fragments per panel, own retry                |
+| B3 shareable URLs        | #106 | models, days, climate date in URL; last place in localStorage |
+| B4 NOMADS telemetry      | -    | dropped: NOMADS was already disabled, so it was removed       |
+| C1 real normals          | #111 | 1991-2020 from Open-Meteo Archive                             |
+| C2 sample-size warnings  | #107 | warnings, multiple-testing summary, caveats                   |
+| C3 analog years          | #108 | scaled-distance ranking vs latest index values                |
+| C4 CSV export            | #109 | client-side                                                   |
+| D1+D2 radar              | #105 | radar already existed; now US-coverage gated                  |
+| E1+E2 seasonal outlook   | #110 | ENSO only (PDO file stale since Aug 2025)                     |
+| NOMADS removal           | #112 | dead code, xarray and cfgrib dropped                          |
+| Invalid coordinates page | #113 | 400 page instead of broken JS                                 |
+| Roadmap                  | #114 | this file                                                     |
+| Regional reports         | #115 | East Texas and NM Mountains served inside the app             |
 
-| Item                     | Branch                              | Notes                                                         |
-| ------------------------ | ----------------------------------- | ------------------------------------------------------------- |
-| B1 panel JSON endpoints  | #103 `feat/place-panel-endpoints`   | `/api/place/<panel>/`                                         |
-| B2 place page shell      | #104 `feat/place-shell`             | server-rendered fragments per panel, own retry                |
-| B3 shareable URLs        | #106 `feat/shareable-urls`          | models, days, climate date in URL; last place in localStorage |
-| B4 NOMADS telemetry      | dropped                             | NOMADS was already disabled; removed instead                  |
-| C1 real normals          | `feat/real-climate-normals`         | 1991-2020 from Open-Meteo Archive                             |
-| C2 sample-size warnings  | #107 `feat/climate-sample-warnings` | warnings, multiple-testing summary, caveats                   |
-| C3 analog years          | #108 `feat/climate-analog-years`    | scaled-distance ranking vs latest index values                |
-| C4 CSV export            | #109 `feat/climate-csv-export`      | client-side                                                   |
-| D1+D2 radar              | #105 `feat/radar-regional`          | radar already existed; now US-coverage gated                  |
-| E1+E2 seasonal outlook   | #110 `feat/seasonal-outlook`        | ENSO only (PDO file stale since Aug 2025)                     |
-| NOMADS removal           | `refactor/remove-nomads`            | dead code, xarray and cfgrib dropped                          |
-| Invalid coordinates page | `fix/place-invalid-coordinates`     | 400 page instead of broken JS                                 |
+CI follow-ups: whole-repo lint green on master (#117, #118), whole-repo lint on every PR (#120),
+pre-PR lint script fix (#121), quieter Dependabot PRs (#122, #123).
 
-Not started: C5 composite plots, D3 alert polygons, and Track F (mypy, `views.py` split, test
-consolidation, `pip-audit`, local TLS).
+Not started: Track M (meteogram), C5 composite plots, D3 alert polygons, and Track F (mypy,
+`views.py` split, test consolidation, `pip-audit`, local TLS).
 
 ## Known findings
 
-- `/api/climate-normals/` is mislabeled: it averages the 7-day NWS forecast, not climate normals (C1).
 - Python `requests` cannot verify TLS on the owner's Windows machine (curl can), so live upstream
   calls cannot be exercised locally (F6).
 - `npm run lint:js` shows about 550 CRLF-only errors locally; files are clean as LF.
 - Open-Meteo's free tier is non-commercial and rate-limited: the main risk of going public.
+- `ModelDetailView` takes its run time from the first hourly timestamp, which is local midnight,
+  not the run start (M0).
+- `ModelDetailView` requests temperatures every 25 hPa from 975 to 500 hPa, but GFS, ECMWF and
+  AIFS return only 1000, 925, 850, 700, 600, 500, 400 and 300 hPa (checked 2026-11-30). Its
+  precipitation-type classifier may be working mostly on missing levels (check in M0).
 
 ## Decisions
 
@@ -55,58 +61,86 @@ consolidation, `pip-audit`, local TLS).
 - Seasonal outlook stays, clearly labeled analog-based and low skill.
 - NOMADS raw GRIB parsing: removed (it was already disabled in `ModelDetailView`).
 - Optional PRs C5 and D3 are included.
+- Meteogram (Track M): a new page and module, not an extension of `/models/<name>/`, which is
+  retired once the meteogram covers it. Plotly.js on that page only. All 8 models; NAM offers only
+  its latest run. US units (°F, mph, in, hPa), times in the place's local time with the run also
+  shown in UTC. The full run is fetched and the chart opens on the first 3 days. Surface panels
+  first, cross-section next, run-trend overlay optional.
 - Rules for every PR: Conventional Commits, coverage >= 90% and diff coverage >= 80%, ruff, no
   persisted state, never label monthly indices as daily, no push/PR/auto-merge without approval.
 
 ## Plan (PRs by track)
 
-Order: B1-B2 with C1-C2 interleaved, then C3, D1-D2, then B3/B4/C4/D3, then C5 and E, with F as filler.
+Order: Track M, then C5 and D3, with F as filler.
 
-### Track B: cold-start shell
+### Track M: model-run meteogram
 
-| PR  | Content                                                                                                                                                                   | Depends on | Size |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---- |
-| B1  | Split `place_service` into JSON endpoints: current conditions, forecast, alerts (keep parallel logic and shared cache)                                                    | -          | M    |
-| B2  | Place page shell: server renders header + skeleton panels; JS panel loader fills each from B1; per-panel errors and retry. First paint must not wait on any upstream call | B1         | M    |
-| B3  | Shareable URLs: selected models, units, climate month/day in the query string; last place in `localStorage`                                                               | B2         | S    |
-| B4  | NOMADS telemetry: structured timing logs, hard timeout, graceful fallback                                                                                                 | -          | S    |
+| PR  | Content                                                                                                                                      | Depends on | Size |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---- |
+| M0  | Fix the run time in `ModelDetailView` (use the model's `meta.json`); report whether its precipitation-type classifier runs on missing levels | -          | S    |
+| M1  | `meteogram.py` service, `/api/meteogram/` and `/api/meteogram/runs/` (see below)                                                             | -          | M    |
+| M2  | Meteogram page with place, model and run pickers and the surface panels; links from the place page and the navigation                        | M1         | M    |
+| M3  | Time-height cross-section: humidity shading, temperature contours with a bold 32°F line, wind arrows by level                                | M2         | M    |
+| M4  | Run-trend overlay: the last few runs on temperature and precipitation (optional)                                                             | M2         | S-M  |
+| M5  | Redirect `/models/<name>/` to the meteogram and remove `ModelDetailView`; decide what to keep of its precipitation-type logic                | M3         | M    |
+
+**Data source.** Open-Meteo's Single Runs API (`single-runs-api.open-meteo.com/v1/forecast`) takes
+the same parameters as the forecast API plus `run=YYYY-MM-DDTHH:MM`, the run's UTC start time. Most
+models are archived from 2026-04-02 and ECMWF IFS from 2024-03-14. Free for non-commercial use, same
+rate limits. Checked from the owner's machine on 2026-11-30:
+
+- `run=` works for GFS (`gfs_seamless`), ECMWF IFS (`ecmwf_ifs025`), AIFS (`ecmwf_aifs025_single`),
+  ICON (`icon_global`), GEM (`gem_global`), HRRR (`ncep_hrrr_conus`) and RGEM (`cmc_gem_rdps`).
+  `ncep_nam_conus` is not archived (every run tried back to 2026-11-20 was "not available"), but
+  its latest run works on the normal forecast API.
+- The latest run per model comes from `api.open-meteo.com/data/<domain>/static/meta.json`
+  (`last_run_initialisation_time`, Unix seconds).
+- A request returns 7 days unless `forecast_days` asks for more; GFS with `forecast_days=16`
+  returns all 384 hours, starting at the run start.
+- A 7-day run with about 77 variables (surface plus 12 requested levels) is about 75 KB and takes
+  1-2 s. Only 1000, 925, 850, 700, 600, 500, 400 and 300 hPa have data; 975, 950, 900 and 800 hPa
+  come back empty.
+- Fields differ by model: ECMWF has no lifted index or freezing level; AIFS also lacks gusts and
+  CAPE. Panels without data are hidden, never drawn as zeros.
+
+**M1 detail.** A model table (Open-Meteo id, `meta.json` domain, run hours, forecast length,
+archived or latest-only, CONUS-only flag). Run validation: a real run hour for that model, not in the
+future, inside the archive; NAM accepts only its latest run. Fetch the full run in °F, mph and
+inches. Return UTC valid times, hours since the run start, the place's time zone, the surface
+series, the levels that have data, and the fields that are missing; drop all-empty series. Cache
+past runs for 24 h and the latest run and `meta.json` for 10 min via `upstream.get_json` (errors
+never cached). 400 for bad input, 404 with a reason for an unavailable run, 502 on upstream failure,
+per-IP rate limit. `/api/meteogram/runs/?model=` lists the last 7 days of runs, newest first. Tests
+use canned upstream responses: run validation, shaping, each error path, cache behavior.
+
+**M2 detail.** `/weather/<lat>,<lon>/meteogram/?name=&model=&run=`. Nothing is fetched until the
+user presses Run; the URL then updates so the view can be shared. Run picker: recent-runs dropdown
+plus a free-text run field. Plotly from cdnjs at a pinned version; code in
+`static/weather/js/meteogram.js`. Panels on one shared time axis (place's local time, opening on the
+first 72 hours): temperature, dewpoint and feels-like; precipitation bars split into rain and snow
+plus a running total; low, mid and high cloud; wind and gusts with direction; sea-level pressure;
+CAPE and lifted index. The run is labeled in UTC and local time (for example "12Z Sun Nov 29
+(6 AM CST)"). HRRR and NAM outside CONUS show a clear message.
+
+**Risks.** A full run with pressure levels likely counts as 10-20 calls against the free tier's
+10,000 a day (past runs are cached). The Single Runs API is slower than the forecast API, so the page
+needs a loading state. Plotly adds about 1 MB compressed on this page.
 
 ### Track C: climate analysis
 
-| PR  | Content                                                                 | Depends on | Size |
-| --- | ----------------------------------------------------------------------- | ---------- | ---- |
-| C1  | Real 1991-2020 normals from the Open-Meteo Archive (see below)          | -          | S    |
-| C2  | Sample-size and confidence warnings in `climate_analysis.py` and the UI | -          | S    |
-| C3  | Analog-year ranking: stats function, API field, ranked table            | C2         | M    |
-| C4  | CSV export of results, with units and index frequency in headers        | C2         | S    |
-| C5  | Composite plots per index phase (optional)                              | C3         | M    |
+| PR  | Content                                    | Depends on | Size |
+| --- | ------------------------------------------ | ---------- | ---- |
+| C5  | Composite plots per index phase (optional) | C3         | M    |
 
-Review each with the `climate-reviewer` agent.
-
-**C1 detail.** One archive call for 1991-2020 daily high/low/precip (about 11k rows). For each calendar
-day, average over a centered 7-day window across the 30 years. Feb 29 uses the Feb 28 to Mar 1 window,
-averaged over years that have it. Skip missing values and require a minimum number of valid years.
-Precipitation is the average daily total. Cache by coordinates rounded to 0.1 degrees for 7 days via
-`upstream.get_json` (errors never cached). Keep `/api/climate-normals/?lat=&lon=` but return an explicit
-`period: "1991-2020"` and `source`; 502 on upstream failure; per-IP rate limit. Update the consumers in
-`models.html` and `model_detail.html` (they used to compare a forecast with a forecast average). Tests:
-the pure averaging function (leap day, missing values, minimum years) and the API (success, upstream
-failure, invalid coordinates, cache hit).
+Review with the `climate-reviewer` agent. C1 to C4 are merged (see Done).
 
 ### Track D: radar and map (US only)
 
-| PR  | Content                                                                                                                                                              | Depends on | Size |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---- |
-| D1  | Leaflet map panel on the place page, opens at regional zoom (about 7-8) around the place; panel loaded by the shell                                                  | B2         | S    |
-| D2  | NWS/MRMS radar overlay with time slider and animation, attribution; hide outside the US (NWS `/points` failure). Verify the WMS URL and time-dimension support first | D1         | M    |
-| D3  | NWS alert polygons on the map (optional)                                                                                                                             | D1, B1     | S    |
+| PR  | Content                                  | Depends on | Size |
+| --- | ---------------------------------------- | ---------- | ---- |
+| D3  | NWS alert polygons on the map (optional) | D1, B1     | S    |
 
-### Track E: seasonal outlook
-
-| PR  | Content                                                                                                             | Depends on | Size |
-| --- | ------------------------------------------------------------------------------------------------------------------- | ---------- | ---- |
-| E1  | Analog years chosen from ENSO/AO/NAO/PDO state, with the spread of outcomes across them (adds the PDO index file)   | C3         | M    |
-| E2  | UI with required labeling: "analog-based, low skill", analog years listed, spread shown rather than a single number | E1         | S    |
+D1 and D2 are merged (see Done).
 
 ### Track F: code health (filler)
 
@@ -117,6 +151,8 @@ failure, invalid coordinates, cache hit).
 | F4    | Consolidate branch-coverage-named test files; delete tests of removed code                                                                                            | S      |
 | F5    | `pip-audit` in CI and weekly Dependabot                                                                                                                               | S      |
 | F6    | Fix local Python TLS (machine issue, not code)                                                                                                                        | S      |
+
+F2-F3 shrink once M5 removes `ModelDetailView`.
 
 ## Before going public
 
