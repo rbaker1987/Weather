@@ -16,8 +16,16 @@
   const geocodeUrl = root.dataset.geocodeUrl;
   // A page under the place to open instead of the forecast, such as "meteogram/".
   const suffix = root.dataset.placeSuffix || '';
+  // Or a whole URL with {lat}, {lon} and {name}, such as the models page's own URL.
+  const template = root.dataset.placeTemplate || '';
 
-  function placeUrl(url) {
+  function placeUrl(url, latitude, longitude, name) {
+    if (template) {
+      return template
+        .replace('{lat}', Number(latitude).toFixed(4))
+        .replace('{lon}', Number(longitude).toFixed(4))
+        .replace('{name}', encodeURIComponent(name || ''));
+    }
     if (!suffix) {
       return url;
     }
@@ -33,7 +41,12 @@
   function goTo(latitude, longitude, name) {
     const coords = `${latitude.toFixed(4)},${longitude.toFixed(4)}`;
     const query = name ? `?name=${encodeURIComponent(name)}` : '';
-    window.location.href = placeUrl(`/weather/${coords}/${query}`);
+    window.location.href = placeUrl(
+      `/weather/${coords}/${query}`,
+      latitude,
+      longitude,
+      name
+    );
   }
 
   function showResults(items) {
@@ -42,7 +55,7 @@
       const li = document.createElement('li');
       li.className = 'list-group-item list-group-item-action';
       const link = document.createElement('a');
-      link.href = placeUrl(item.url);
+      link.href = placeUrl(item.url, item.latitude, item.longitude, item.label);
       link.textContent = item.label;
       link.className = 'stretched-link text-decoration-none';
       li.appendChild(link);
@@ -63,7 +76,13 @@
       if (data.results.length === 0) {
         setStatus('No places found. Try a nearby city or ZIP code.', true);
       } else if (data.results.length === 1) {
-        window.location.href = placeUrl(data.results[0].url);
+        const [only] = data.results;
+        window.location.href = placeUrl(
+          only.url,
+          only.latitude,
+          only.longitude,
+          only.label
+        );
       } else {
         setStatus('Choose a place:', false);
         showResults(data.results);

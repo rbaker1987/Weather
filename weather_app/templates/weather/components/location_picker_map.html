@@ -71,8 +71,10 @@ function initLocationPickerMap() {
 
     const urlParams = new URLSearchParams(window.location.search);
 
-    // Prefer current location option from dropdown
-    const locSelect = document.getElementById('detailLocationSelect');
+    // Prefer the place chosen in the page's location dropdown (the models page's
+    // #locationSelect; #detailLocationSelect belonged to the retired detail page)
+    const locSelect = document.getElementById('detailLocationSelect')
+        || document.getElementById('locationSelect');
     if (locSelect) {
         // Find option marked as current
         const currentOpt = Array.from(locSelect.options).find(o => o.dataset.current === '1');
