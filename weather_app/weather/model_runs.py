@@ -65,14 +65,3 @@ def latest_run(model_name: str) -> datetime | None:
     ) as exc:
         logger.warning("Could not read the latest %s run time: %s", model_name, exc)
         return None
-
-
-def parse_run_time(value: object) -> datetime | None:
-    """Parse a run time stored as an ISO string (as cached), or return ``None``."""
-    if not isinstance(value, str):
-        return None
-    try:
-        parsed = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo is not None else None

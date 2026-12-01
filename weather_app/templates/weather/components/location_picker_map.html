@@ -176,22 +176,22 @@ function applySelectedLocation() {
         const currentPath = window.location.pathname;
 
         if (currentPath.includes('/models/')) {
-            // Models list or detail
-            const forecastDays = document.getElementById('forecastDays')?.value
-                || new URLSearchParams(window.location.search).get('forecast_days')
-                || '5';
-            const modelMatch = currentPath.match(/\/models\/([^/]+)/);
-            if (modelMatch) {
-                const modelName = modelMatch[1];
-                setTimeout(() => {
-                    window.location.href = `/models/${modelName}/?latitude=${selectedTempLat}&longitude=${selectedTempLon}&forecast_days=${forecastDays}`;
-                }, 150);
-            } else {
-                // Models list page: reload with custom coordinates so dropdown picks it up
-                setTimeout(() => {
-                    window.location.href = `/models/?latitude=${selectedTempLat}&longitude=${selectedTempLon}&forecast_days=${forecastDays}`;
-                }, 150);
-            }
+            // Models page: reload with the picked coordinates so the dropdown picks them up.
+            // Only numbers go into the URL: the day count comes from page text (a form
+            // field or the query string), so it is parsed rather than pasted in.
+            const days = parseInt(
+                document.getElementById('forecastDays')?.value
+                    || new URLSearchParams(window.location.search).get('forecast_days'),
+                10
+            );
+            const params = new URLSearchParams({
+                latitude: String(Number(selectedTempLat)),
+                longitude: String(Number(selectedTempLon)),
+                forecast_days: String(Number.isInteger(days) && days > 0 && days <= 16 ? days : 5),
+            });
+            setTimeout(() => {
+                window.location.href = `/models/?${params}`;
+            }, 150);
         } else if (currentPath.includes('/weather/') || currentPath.includes('/temp-location/')) {
             // Place page - reload with the newly picked coordinates
             setTimeout(() => {
