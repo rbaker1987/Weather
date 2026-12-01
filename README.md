@@ -159,7 +159,7 @@ python manage.py update_forecasts --locations uuid1 uuid2
 **Backend:**
 
 - `weather/models.py` - Location, Forecast, Alert models
-- `weather/views.py` - Django views and DRF API endpoints (including ModelDetailView, TempLocationView)
+- `weather/views.py` - Django page views (home, place, models, meteogram); `weather/meteogram.py` - one model run at a place for the meteogram
 - `weather/services.py` - NWS API integration
 - `weather/utils/` - Geocoding, apparent temperature, datetime utilities
 - `weather/api/hourly_forecast_api.py` - Hourly forecast API (NWS)
@@ -260,7 +260,7 @@ tests/                       # Unit tests
 - Regional high-resolution models: HRRR, RRFS, RRFS-NA, RGEM, NBM
 - Model-specific forecast day limits (2-16 days) with dynamic UI
 - Powered by Open-Meteo API for unified model access
-- Individual model detail pages with statistics and data export
+- Model meteogram: one model run at a place, hour by hour, with an upper-air cross-section and earlier runs
 
 ### Temporary Location Support (NEW)
 

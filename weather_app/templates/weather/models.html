@@ -862,23 +862,18 @@ function cardClick(event) {
     showModelDetails(modelName);
 }
 
+// A model card opens that model's meteogram for the selected place.
 function showModelDetails(modelName) {
-    // Preserve current location and forecast days when jumping to detail page
     const locationSelect = document.getElementById('locationSelect');
-    const daysSelect = document.getElementById('forecastDays');
     const selectedOption = locationSelect?.options[locationSelect.selectedIndex];
-    const lat = selectedOption?.dataset?.lat;
-    const lon = selectedOption?.dataset?.lon;
-    const locationId = selectedOption?.value;
-    const days = daysSelect ? daysSelect.value : '';
-
-    const params = new URLSearchParams();
-    if (lat) params.set('latitude', lat);
-    if (lon) params.set('longitude', lon);
-    if (days) params.set('forecast_days', days);
-
-    const qs = params.toString();
-    window.location.href = qs ? `/models/${encodeURIComponent(modelName)}/?${qs}` : `/models/${encodeURIComponent(modelName)}/`;
+    const lat = Number(selectedOption?.dataset?.lat);
+    const lon = Number(selectedOption?.dataset?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || !selectedOption?.dataset?.lat) {
+        window.location.href = '/meteogram/';
+        return;
+    }
+    const params = new URLSearchParams({ model: modelName });
+    window.location.href = `/weather/${lat.toFixed(4)},${lon.toFixed(4)}/meteogram/?${params}`;
 }
 
 document.addEventListener('DOMContentLoaded', function() {

@@ -55,11 +55,10 @@ Not started: Track M (meteogram), C5 composite plots, D3 alert polygons, and Tra
   keeps serving it until then.
 - Open-Meteo moved the GEM metadata: `cmc_gem_gdps` and `cmc_gem_rdps` stopped in May 2026; the
   live domains are `cmc_gem_gdps_15km` and `cmc_gem_rdps_10km`.
-- Pressure levels `ModelDetailView` gets from the forecast API (checked 2026-11-30): GFS and HRRR
-  return all 21 it requests (975-500 hPa every 25, plus 400); RRFS and RRFS-NA 17 (every 25 hPa to
-  700, then every 50; 23 levels from 1000 to 200 hPa upstream); GEM and RGEM 13; ICON 10; ECMWF 6
-  (925 hPa and up, so its precipitation-type classifier cannot see a shallow warm or cold layer
-  below 925 hPa); NBM none (it uses its own precipitation-type probabilities instead). Input for M5.
+- Pressure levels the old `ModelDetailView` got from the forecast API (checked 2026-11-30): GFS
+  and HRRR 21 (975-500 hPa every 25, plus 400); RRFS and RRFS-NA 17; GEM and RGEM 13; ICON 10;
+  ECMWF 6 (925 hPa and up); NBM none. Its precipitation-type classifier guessed snow, sleet and
+  freezing rain from those levels; M5 removed it with the view.
 
 ## Decisions
 
@@ -90,7 +89,7 @@ Order: Track M, then C5 and D3, with F as filler.
 | M2  | Meteogram page with place, model and run pickers and the surface panels; links from the place page and the navigation (built)                | M1         | M    |
 | M3  | Time-height cross-section: humidity shading, temperature contours with a bold 32°F line, wind arrows by level (built)                        | M2         | M    |
 | M4  | Run-trend overlay: the last few runs on temperature and precipitation (optional, built)                                                      | M2         | S-M  |
-| M5  | Redirect `/models/<name>/` to the meteogram and remove `ModelDetailView`; decide what to keep of its precipitation-type logic                | M3         | M    |
+| M5  | Redirect `/models/<name>/` to the meteogram and remove `ModelDetailView`; decide what to keep of its precipitation-type logic (built)        | M3         | M    |
 
 **Data source.** Past runs come from Open-Meteo's Single Runs API
 (`single-runs-api.open-meteo.com/v1/forecast`, `run=YYYY-MM-DDTHH:MM` in UTC), whose series starts
@@ -156,6 +155,14 @@ of them; hover names each run. Runs that are not archived yet, incomplete in the
 default; the choice is kept in the URL (`&trend=2|4`). Front end only: each run is one cached
 `/api/meteogram/` call.
 
+**M5 (built).** `/models/<name>/` permanently redirects to the meteogram: with `latitude` and
+`longitude` it opens that place's meteogram for the model (NAM maps to RRFS), otherwise the
+`/meteogram/` start page. `ModelDetailView` (about 1,250 lines), its template, the unused
+`temp_location.html`, `model_runs.parse_run_time` and their tests are removed; the models page cards
+open the meteogram. The detail page's precipitation-type classifier was not carried over: it guessed
+snow, sleet and freezing rain from temperature thresholds, while the meteogram shows the model's own
+rain and snow/ice split with the 32°F line and the upper-air panel.
+
 **Risks.** A full run with pressure levels likely counts as 10-20 calls against the free tier's
 10,000 a day (past runs are cached). The Single Runs API is slower than the forecast API, so the page
 needs a loading state. Plotly's cartesian build is 1.3 MB (about 450 KB compressed), on this page only.
@@ -178,15 +185,15 @@ D1 and D2 are merged (see Done).
 
 ### Track F: code health (filler)
 
-| PR    | Content                                                                                                                                                               | Size   |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| F1    | Get mypy green on the 3.14 target and keep it a gate                                                                                                                  | S-M    |
-| F2-F3 | Split `views.py` into `views/place.py`, `views/models.py`, `views/climate.py`; extract `ModelDetailView` data shaping into a tested service first. No behavior change | M each |
-| F4    | Consolidate branch-coverage-named test files; delete tests of removed code                                                                                            | S      |
-| F5    | `pip-audit` in CI and weekly Dependabot                                                                                                                               | S      |
-| F6    | Fix local Python TLS (machine issue, not code)                                                                                                                        | S      |
+| PR    | Content                                                                                                                                             | Size |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| F1    | Get mypy green on the 3.14 target and keep it a gate                                                                                                | S-M  |
+| F2-F3 | Split `views.py` into `views/place.py`, `views/models.py`, `views/climate.py`. No behavior change (much smaller since M5 removed `ModelDetailView`) | S-M  |
+| F4    | Consolidate branch-coverage-named test files; delete tests of removed code                                                                          | S    |
+| F5    | `pip-audit` in CI and weekly Dependabot                                                                                                             | S    |
+| F6    | Fix local Python TLS (machine issue, not code)                                                                                                      | S    |
 
-F2-F3 shrink once M5 removes `ModelDetailView`.
+F2-F3 became small once M5 removed `ModelDetailView` (`views.py` is about 250 lines).
 
 ## Before going public
 
