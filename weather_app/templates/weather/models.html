@@ -317,6 +317,8 @@ async function loadModelData() {
     document.getElementById('placeholderMessage').style.display = 'none';
     const errorBox = document.getElementById('modelsError');
     errorBox.classList.add('d-none');
+    // Forget the last result: if this load fails, toggling a card must not redraw it.
+    currentModelData = null;
     try {
         // Fetch all model data from our API endpoint
         const response = await fetch(`/api/model-comparison/?latitude=${lat}&longitude=${lon}&models=${models}&forecast_days=${forecastDays}`);
