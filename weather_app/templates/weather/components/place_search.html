@@ -1,4 +1,4 @@
-<div class="card weather-card mb-4" id="placeSearch" data-geocode-url="{% url 'weather:geocode' %}" data-place-suffix="{{ place_suffix|default:'' }}">
+<div class="card weather-card mb-4" id="placeSearch" data-geocode-url="{% url 'weather:geocode' %}" data-place-suffix="{{ place_suffix|default:'' }}" data-place-template="{{ place_template|default:'' }}">
   <div class="card-body">
     <form id="placeSearchForm" class="row g-2 align-items-center" role="search">
       <div class="col-12 col-md">

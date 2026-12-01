@@ -43,6 +43,7 @@
 {% endblock %}
 
 {% block content %}
+{% include "weather/components/place_search.html" with place_template="/models/?latitude={lat}&longitude={lon}&name={name}" %}
 <!-- Controls: Location, Forecast Range, Temperature Level -->
 <div class="row g-3 align-items-end mb-4">
     <div class="col-12 col-md-5">
@@ -165,6 +166,7 @@
 
 
 <!-- Comparison Results -->
+<div id="modelsError" class="alert alert-warning d-none" role="alert"></div>
 <div id="modelResults" style="display: none;">
     <!-- Model agreement: min / median / max across models for each day -->
     <div class="chart-container mb-3" id="modelSpreadPanel">
@@ -236,7 +238,7 @@
 <div id="placeholderMessage" class="text-center p-5">
     <i class="fas fa-cloud-sun-rain fa-5x text-muted mb-3"></i>
     <h4 class="text-muted">Select a location to compare weather models</h4>
-    <p class="text-muted">Choose a location from the dropdown above to see forecasts from multiple weather prediction models.</p>
+    <p class="text-muted">Search for a place above, use your location, or pick a point on the map to see forecasts from multiple weather prediction models.</p>
 </div>
 {% endblock %}
 {% block extra_js %}
@@ -313,6 +315,8 @@ async function loadModelData() {
     document.getElementById('loadingIndicator').style.display = 'block';
     document.getElementById('modelResults').style.display = 'none';
     document.getElementById('placeholderMessage').style.display = 'none';
+    const errorBox = document.getElementById('modelsError');
+    errorBox.classList.add('d-none');
     try {
         // Fetch all model data from our API endpoint
         const response = await fetch(`/api/model-comparison/?latitude=${lat}&longitude=${lon}&models=${models}&forecast_days=${forecastDays}`);
@@ -369,6 +373,16 @@ async function loadModelData() {
                 }
             }
         }
+        // Nothing came back at all: say so plainly instead of drawing an empty chart.
+        if (!Object.values(modelData).some(Boolean)) {
+            const reasons = [...new Set(result.models.map((m) => m.error).filter(Boolean))];
+            errorBox.textContent = 'No model data came back' +
+                (reasons.length ? ` (${reasons.join(', ')})` : '') +
+                '. The model data service (Open-Meteo) may be busy or down; try again in a few minutes.';
+            errorBox.classList.remove('d-none');
+            document.getElementById('loadingIndicator').style.display = 'none';
+            return;
+        }
         // Store and display the data
         currentModelData = modelData;
         displayModelComparison(modelData);
@@ -376,7 +390,8 @@ async function loadModelData() {
         loadModelAccuracy(lat, lon, models);
     } catch (error) {
         console.error('Error loading model data:', error);
-        alert('Error loading model data. Please try again.');
+        errorBox.textContent = 'Model data could not be loaded. Check your connection and try again in a few minutes.';
+        errorBox.classList.remove('d-none');
     } finally {
         document.getElementById('loadingIndicator').style.display = 'none';
     }
@@ -853,13 +868,32 @@ function changeTempLevel() {
     }
 }
 
+// Clicking a card turns that model on or off; its "Meteogram" link opens the meteogram.
 function cardClick(event) {
-    if (event.target.classList.contains('model-select-checkbox')) {
+    if (event.target.closest('.model-select-checkbox, a')) {
         return;
     }
-    const card = event.currentTarget;
-    const modelName = card.dataset.model;
-    showModelDetails(modelName);
+    const checkbox = event.currentTarget.querySelector('.model-select-checkbox');
+    if (checkbox) {
+        checkbox.checked = !checkbox.checked;
+        onModelSelectionChange();
+    }
+}
+
+function addMeteogramLinks() {
+    document.querySelectorAll('.model-card[data-model]').forEach((card) => {
+        const link = document.createElement('a');
+        link.href = '#';
+        link.className = 'small d-inline-block mt-1';
+        link.textContent = 'Meteogram ›';
+        link.title = `Open the ${card.dataset.model} meteogram for this place`;
+        link.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            showModelDetails(card.dataset.model);
+        });
+        card.appendChild(link);
+    });
 }
 
 // A model card opens that model's meteogram for the selected place.
@@ -890,8 +924,24 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const urlParams = new URLSearchParams(window.location.search);
     restoreSelectionFromUrl(urlParams);
-    const customLat = urlParams.get('latitude');
-    const customLon = urlParams.get('longitude');
+    addMeteogramLinks();
+    let customLat = urlParams.get('latitude');
+    let customLon = urlParams.get('longitude');
+    let placeName = urlParams.get('name');
+    // Without coordinates in the URL, start from the last place viewed in this browser.
+    if (!customLat || !customLon) {
+        try {
+            const saved = JSON.parse(localStorage.getItem('weather:lastPlace') || 'null');
+            const match = saved && typeof saved.path === 'string'
+                && saved.path.match(/^\/weather\/(-?[\d.]+),(-?[\d.]+)\//);
+            if (match) {
+                [, customLat, customLon] = match;
+                placeName = saved.name || null;
+            }
+        } catch (err) {
+            // Storage unavailable or malformed: wait for the user to pick a place.
+        }
+    }
     const locationIdFromUrl = urlParams.get('location_id');
 
     console.log('DOMContentLoaded - URL params:', {customLat, customLon, locationIdFromUrl});
@@ -927,7 +977,9 @@ document.addEventListener('DOMContentLoaded', function() {
         option.value = 'custom';
         option.dataset.lat = customLat;
         option.dataset.lon = customLon;
-        option.textContent = `📍 Map Location (${parseFloat(customLat).toFixed(4)}, ${parseFloat(customLon).toFixed(4)})`;
+        option.textContent = placeName
+            ? `📍 ${placeName}`
+            : `📍 Map Location (${parseFloat(customLat).toFixed(4)}, ${parseFloat(customLon).toFixed(4)})`;
         option.selected = true;
         locationSelect.appendChild(option);
         loadModelData();

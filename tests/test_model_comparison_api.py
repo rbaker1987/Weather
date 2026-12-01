@@ -173,6 +173,26 @@ class TestModelsView:
         response = client.get(reverse("weather:models"))
         assert response.status_code == 200
 
+    def test_models_page_offers_a_place_search_that_reloads_it(self, client):
+        html = client.get(reverse("weather:models")).content.decode()
+
+        assert 'id="placeSearch"' in html
+        assert (
+            'data-place-template="/models/?latitude={lat}&longitude={lon}&name={name}"'
+            in html
+        )
+
+    def test_models_page_reports_failures_in_the_page_not_a_popup(self, client):
+        html = client.get(reverse("weather:models")).content.decode()
+
+        assert 'id="modelsError"' in html
+        assert "alert('Error loading model data" not in html
+
+    def test_other_pages_search_without_a_template(self, client):
+        html = client.get(reverse("weather:home")).content.decode()
+
+        assert 'data-place-template=""' in html
+
 
 @pytest.mark.django_db
 class TestTempLocationView:
