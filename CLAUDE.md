@@ -29,7 +29,8 @@ npm run lint:js                       # JS in weather_app/static/weather/js
 bash scripts/lint_all.sh
 # Django checks CI runs
 cd weather_app && python manage.py check --deploy && python manage.py makemigrations --check --dry-run
-# Dev server (VS Code task "Django Runserver"), port 8000
+# Dev server (VS Code task "Django Runserver"), port 8000. manage.py verifies TLS with the OS certificates
+# when truststore (a dev dependency) is installed, so live upstream calls work on Windows; WEATHER_TRUSTSTORE=0 skips it.
 cd weather_app && python manage.py runserver 8000
 ```
 
