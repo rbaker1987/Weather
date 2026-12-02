@@ -1,0 +1,37 @@
+name: Dependency audit
+
+# There is no lock file: CI and Render install the newest release of every dependency, so audit
+# what that install actually resolves to. Runs on every PR and weekly, because a new advisory can
+# land against an unchanged tree.
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Install the production dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install .[django] pip-audit
+
+      - name: Audit installed packages
+        # The project itself is not on PyPI; pip-audit lists it as skipped, which does not fail.
+        run: pip-audit --progress-spinner off --desc on
