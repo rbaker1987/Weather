@@ -1,4 +1,4 @@
-"""Targeted coverage tests for Django bootstrap modules."""
+"""Tests for the Django entry points: manage.py, ASGI and WSGI."""
 
 import runpy
 from pathlib import Path
