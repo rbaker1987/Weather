@@ -1,5 +1,6 @@
 """Model pages: the models comparison page and the model-run meteogram."""
 
+from typing import Any
 from urllib.parse import urlencode
 
 from django.urls import reverse
@@ -15,7 +16,7 @@ class ModelsView(TemplateView):
 
     template_name = "weather/models.html"
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         context["page_title"] = "Weather Models"
         return context
@@ -26,7 +27,7 @@ class MeteogramStartView(TemplateView):
 
     template_name = "weather/meteogram_start.html"
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         context["page_title"] = "Model meteogram"
         return context
@@ -41,7 +42,7 @@ class MeteogramView(PlacePageMixin, TemplateView):
 
     template_name = "weather/meteogram.html"
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         lat, _, lon = kwargs["coords"].partition(",")
         try:
@@ -79,7 +80,7 @@ class ModelDetailRedirectView(RedirectView):
 
     permanent = True
 
-    def get_redirect_url(self, *args, **kwargs):
+    def get_redirect_url(self, *args: Any, **kwargs: Any) -> str:
         name = str(kwargs.get("model_name", "")).strip().upper()
         name = {"NAM": "RRFS"}.get(name, name)
         try:

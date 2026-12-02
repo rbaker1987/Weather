@@ -33,7 +33,7 @@ cd weather_app && python manage.py check --deploy && python manage.py makemigrat
 cd weather_app && python manage.py runserver 8000
 ```
 
-`make test` runs `manage.py test`, which is not what CI uses; prefer pytest. mypy (`mypy weather_app/weather --ignore-missing-imports`) is in CI lint but was failing locally on numpy stubs under Python 3.10; the project now targets Python 3.14 (CI, mypy, `.python-version` for Render).
+`make test` runs `manage.py test`, which is not what CI uses; prefer pytest. mypy (`mypy weather_app/weather --ignore-missing-imports`, strict settings in `pyproject.toml`) is a CI gate: annotate every new function. The project targets Python 3.14 (CI, mypy, `.python-version` for Render).
 
 ## CI gates (all must be green before merge)
 

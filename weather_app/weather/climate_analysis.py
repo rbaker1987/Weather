@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from math import atanh, erf, sqrt, tanh
 from statistics import fmean, pstdev
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -140,7 +140,7 @@ def correlation_significance(
     value: float | None, sample_count: int
 ) -> dict[str, float | None]:
     """Two-sided p-value and 95% CI for r via the Fisher z transform."""
-    empty = {"p_value": None, "ci_low": None, "ci_high": None}
+    empty: dict[str, float | None] = {"p_value": None, "ci_low": None, "ci_high": None}
     if value is None or sample_count < 4:
         return empty
     clipped = max(-0.999999, min(0.999999, value))
@@ -250,7 +250,7 @@ def rank_analog_years(
     if len(years) < MIN_ANALOG_YEARS:
         return None
 
-    ranked = []
+    ranked: list[dict[str, Any]] = []
     for year in years:
         squared = [
             ((by_index[key][year] - current[key]) / spread[key]) ** 2 for key in used

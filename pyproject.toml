@@ -40,6 +40,9 @@ dev = [
     "mypy>=1.7.0",
     "pre-commit>=3.6.0",
     "django-stubs>=4.2.0",
+    "djangorestframework-stubs>=3.14.0",
+    "types-requests>=2.31.0",
+    "types-pytz>=2024.1",
 ]
 django = [
     "Django>=4.2.0",              # Django framework

@@ -8,6 +8,7 @@ the others.
 
 import logging
 
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -33,7 +34,7 @@ class PlacePanelAPIView(APIView):
 
     permission_classes = []  # Public endpoint
 
-    def get(self, request, panel):
+    def get(self, request: Request, panel: str) -> Response:
         fetch = PANELS.get(panel)
         if fetch is None:
             return Response(

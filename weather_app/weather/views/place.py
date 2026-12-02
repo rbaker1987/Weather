@@ -1,8 +1,9 @@
 """The place page (/weather/<lat>,<lon>/) and its separately loaded panels."""
 
 import logging
+from typing import TYPE_CHECKING, Any
 
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.views import View
 from django.views.generic import TemplateView
@@ -18,8 +19,16 @@ from ..place_service import (
 
 logger = logging.getLogger("weather")
 
+# The mixin goes in front of TemplateView; tell mypy what it extends.
+if TYPE_CHECKING:
+    _MixinBase = TemplateView
+else:
+    _MixinBase = object
 
-def _place_context(context, lat, lon, name=None):
+
+def _place_context(
+    context: dict[str, Any], lat: Any, lon: Any, name: str | None = None
+) -> dict[str, Any]:
     """Fill ``context`` for location_detail.html from coordinates in the request.
 
     No database rows are created and no upstream call is made here: the place is a
@@ -44,14 +53,17 @@ def _place_context(context, lat, lon, name=None):
     return context
 
 
-class PlacePageMixin:
+class PlacePageMixin(_MixinBase):
     """Show a plain error page, not a broken forecast page, for unusable coordinates."""
 
-    def render_to_response(self, context, **response_kwargs):
+    def render_to_response(
+        self, context: dict[str, Any], **response_kwargs: Any
+    ) -> HttpResponse:
         if context.get("error"):
             response_kwargs["status"] = 400
             self.template_name = "weather/place_error.html"
-        return super().render_to_response(context, **response_kwargs)
+        response: HttpResponse = super().render_to_response(context, **response_kwargs)
+        return response
 
 
 class TempLocationView(PlacePageMixin, TemplateView):
@@ -59,7 +71,7 @@ class TempLocationView(PlacePageMixin, TemplateView):
 
     template_name = "weather/location_detail.html"
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         return _place_context(
             context,
@@ -74,7 +86,7 @@ class PlaceView(PlacePageMixin, TemplateView):
 
     template_name = "weather/location_detail.html"
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         lat, _, lon = kwargs["coords"].partition(",")
         return _place_context(context, lat, lon, self.request.GET.get("name"))
@@ -87,7 +99,7 @@ class PlacePanelView(View):
     upstream call, and one failing upstream only affects its own panel.
     """
 
-    def get(self, request, coords, panel):
+    def get(self, request: HttpRequest, coords: str, panel: str) -> HttpResponse:
         if panel not in PANELS:
             raise Http404("Unknown panel")
         lat, _, lon = coords.partition(",")

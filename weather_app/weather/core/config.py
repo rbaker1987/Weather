@@ -1,7 +1,7 @@
 """Application configuration management using Pydantic Settings."""
 
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import Field
 from pydantic_settings import BaseSettings
@@ -86,7 +86,7 @@ class AppConfig(BaseSettings):
         env_prefix = "WEATHER_"
         env_nested_delimiter = "__"
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         # Ensure directories exist
         self.data_dir.mkdir(exist_ok=True)
