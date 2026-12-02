@@ -1,7 +1,7 @@
 """API endpoints for the place page panels, so the page can load each one on its own.
 
 GET /api/place/<panel>/?latitude=&longitude= with panel one of ``current``,
-``forecast`` or ``alerts``. Each panel makes its own upstream calls (the NWS grid
+``forecast``, ``alerts`` or ``alert-shapes`` (GeoJSON for the radar map). Each panel makes its own upstream calls (the NWS grid
 lookup is shared through the cache), so one slow or failing upstream never blocks
 the others.
 """
@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from weather.place_service import (
+    fetch_alert_shapes,
     fetch_alerts_panel,
     fetch_current_panel,
     fetch_forecast_panel,
@@ -26,6 +27,7 @@ PANELS = {
     "current": fetch_current_panel,
     "forecast": fetch_forecast_panel,
     "alerts": fetch_alerts_panel,
+    "alert-shapes": fetch_alert_shapes,
 }
 
 

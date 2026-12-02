@@ -2,9 +2,11 @@
 
 import logging
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlencode
 
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import render
+from django.urls import reverse
 from django.views import View
 from django.views.generic import TemplateView
 
@@ -48,6 +50,10 @@ def _place_context(
     context["longitude"] = longitude
     context["panel_coords"] = f"{latitude:.6f},{longitude:.6f}"
     context["radar_supported"] = in_radar_coverage(latitude, longitude)
+    query = urlencode({"latitude": f"{latitude:.6f}", "longitude": f"{longitude:.6f}"})
+    context["alert_shapes_url"] = (
+        f"{reverse('weather:place-panel', kwargs={'panel': 'alert-shapes'})}?{query}"
+    )
     context["page_title"] = f"Weather - {place.display_name}"
     context["is_temp_location"] = True
     return context

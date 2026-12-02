@@ -277,6 +277,14 @@ class TestPlaceView:
         html = response.content.decode()
         assert 'id="radarMap"' in html
         assert "contiguous United States only" not in html
+        # The radar map draws the active alerts from the alert-shapes panel.
+        assert response.context["alert_shapes_url"] == (
+            "/api/place/alert-shapes/?latitude=35.222600&longitude=-97.439500"
+        )
+        literal = html.split("const alertsUrl = '", 1)[1].split("'", 1)[0]
+        # escapejs writes the URL as \\uXXXX escapes; decode it as JavaScript would.
+        alerts_url = literal.encode().decode("unicode_escape")
+        assert alerts_url == response.context["alert_shapes_url"]
 
     def test_radar_is_replaced_by_a_note_outside_the_covered_area(self, client):
         response = client.get("/weather/51.5,-0.1/")

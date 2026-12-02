@@ -7,6 +7,7 @@ the place entirely in the request URL.
 
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, tzinfo
 from itertools import groupby
 from types import SimpleNamespace
@@ -29,6 +30,10 @@ TTL_GRID = 24 * 60 * 60
 TTL_FORECAST = 10 * 60
 TTL_OBSERVATION = 5 * 60
 TTL_ALERTS = 2 * 60
+# Alerts without their own polygon cover whole NWS zones; zone outlines rarely change.
+TTL_ZONE = 24 * 60 * 60
+MAX_ALERT_ZONES = 12
+NWS_ZONE_PREFIX = "https://api.weather.gov/zones/"
 # The NWS MRMS radar layer covers the contiguous US: (south, north, west, east).
 RADAR_BOUNDS = (20.0, 55.0, -130.0, -60.0)
 _COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
@@ -216,11 +221,14 @@ def _group_by_day(daily: list[SimpleNamespace]) -> list[dict[str, Any]]:
     return grouped
 
 
+def _alerts_url(latitude: float, longitude: float) -> str:
+    return f"https://api.weather.gov/alerts/active?point={latitude},{longitude}"
+
+
 def _fetch_alerts(latitude: float, longitude: float) -> list[SimpleNamespace]:
-    features = _get_json(
-        f"https://api.weather.gov/alerts/active?point={latitude},{longitude}",
-        TTL_ALERTS,
-    ).get("features", [])
+    features = _get_json(_alerts_url(latitude, longitude), TTL_ALERTS).get(
+        "features", []
+    )
     alerts = []
     for feature in features:
         props = feature.get("properties", {})
@@ -237,6 +245,63 @@ def _fetch_alerts(latitude: float, longitude: float) -> list[SimpleNamespace]:
             )
         )
     return alerts
+
+
+def _zone_geometry(url: str) -> dict[str, Any] | None:
+    """Outline of one NWS forecast zone, or None if it cannot be loaded."""
+    try:
+        geometry: dict[str, Any] | None = _get_json(url, TTL_ZONE).get("geometry")
+    except (requests.RequestException, ValueError) as exc:
+        logger.info("Alert zone %s unavailable: %s", url, exc)
+        return None
+    return geometry
+
+
+def fetch_alert_shapes(latitude: float, longitude: float) -> dict[str, Any]:
+    """Active alerts at a point as a GeoJSON FeatureCollection for the radar map.
+
+    Reads the same cached alerts response as the alerts panel. An alert with its own
+    polygon (warnings, mostly) uses it; one issued for whole zones (watches,
+    advisories) is drawn with the outlines of its affected zones, at most
+    ``MAX_ALERT_ZONES`` of them per request. Only NWS zone URLs are fetched.
+    """
+    features = _get_json(_alerts_url(latitude, longitude), TTL_ALERTS).get(
+        "features", []
+    )
+    shapes: list[dict[str, Any]] = []
+    wanted: list[tuple[dict[str, Any], str]] = []
+    skipped = 0
+    for feature in features:
+        props = feature.get("properties") or {}
+        info = {
+            "event": props.get("event", "Unknown"),
+            "headline": props.get("headline", ""),
+            "severity": (props.get("severity") or "unknown").lower(),
+            "expires": props.get("expires"),
+        }
+        if feature.get("geometry"):
+            shapes.append(
+                {"type": "Feature", "geometry": feature["geometry"], "properties": info}
+            )
+            continue
+        for zone in props.get("affectedZones") or []:
+            if not str(zone).startswith(NWS_ZONE_PREFIX):
+                continue
+            if len(wanted) >= MAX_ALERT_ZONES:
+                skipped += 1
+                continue
+            wanted.append((info, zone))
+    if wanted:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            outlines = list(pool.map(_zone_geometry, [zone for _, zone in wanted]))
+        for (info, _zone), geometry in zip(wanted, outlines, strict=True):
+            if geometry:
+                shapes.append(
+                    {"type": "Feature", "geometry": geometry, "properties": info}
+                )
+            else:
+                skipped += 1
+    return {"type": "FeatureCollection", "features": shapes, "skipped_zones": skipped}
 
 
 def grid_properties(latitude: float, longitude: float) -> dict[str, Any]:

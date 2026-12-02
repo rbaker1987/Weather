@@ -245,7 +245,7 @@
         </div>
       </div>
       <div class="card-body p-0">
-        {% include 'weather/components/radar_map.html' with map_id='radarMap' lat=location.latitude lon=location.longitude location_name=location.display_name no_wrapper=True hide_header=True %}
+        {% include 'weather/components/radar_map.html' with map_id='radarMap' lat=location.latitude lon=location.longitude location_name=location.display_name no_wrapper=True hide_header=True alerts_url=alert_shapes_url %}
       </div>
     </div>
   </div>
