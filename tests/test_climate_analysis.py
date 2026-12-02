@@ -6,7 +6,9 @@ from weather.climate_analysis import (
     build_caveats,
     calculate_anomaly,
     calculate_pearson_correlation,
+    index_phase,
     multiple_testing_summary,
+    phase_composites,
     rank_analog_years,
     reliability_warnings,
 )
@@ -181,3 +183,76 @@ def test_rank_analog_years_needs_enough_years_in_common():
     )
 
     assert rank_analog_years(window_means, {"nao": 3.0, "ao": 3.0}) is None
+
+
+@pytest.mark.parametrize(
+    ("value", "phase"),
+    [
+        (0.5, "positive"),
+        (2.0, "positive"),
+        (0.49, "neutral"),
+        (-0.49, "neutral"),
+        (-0.5, "negative"),
+        (-1.8, "negative"),
+    ],
+)
+def test_index_phase_uses_inclusive_half_unit_thresholds(value, phase):
+    assert index_phase(value) == phase
+
+
+def test_phase_composites_average_each_phase_against_the_same_years():
+    # Twelve years: four negative, four neutral, four positive.
+    values = dict(
+        zip(range(2000, 2012), [-1.0] * 4 + [0.0] * 4 + [1.0] * 4, strict=True)
+    )
+    weather = {
+        year: {"mean_temperature": 50.0 + 10 * value, "precipitation": 0.1}
+        for year, value in values.items()
+    }
+    window_means = [{**item, "cadence": "monthly"} for item in _means("oni", values)]
+
+    [composite] = phase_composites(
+        window_means, weather, ["mean_temperature", "precipitation"]
+    )
+
+    assert composite["index"] == "oni"
+    assert composite["cadence"] == "monthly"
+    assert composite["threshold"] == 0.5
+    assert composite["all_years"]["mean_temperature"] == pytest.approx(50.0)
+    phases = composite["phases"]
+    assert phases["negative"]["years"] == [2000, 2001, 2002, 2003]
+    assert phases["positive"]["mean"]["mean_temperature"] == pytest.approx(60.0)
+    assert phases["positive"]["anomaly"]["mean_temperature"] == pytest.approx(10.0)
+    assert phases["negative"]["anomaly"]["mean_temperature"] == pytest.approx(-10.0)
+    assert phases["neutral"]["anomaly"]["precipitation"] == pytest.approx(0.0)
+    # Four years per phase is below the floor, so every phase is flagged.
+    assert all(phases[p]["warnings"] == ["few_years"] for p in phases)
+
+
+def test_phase_composites_skip_missing_values_and_handle_empty_phases():
+    window_means = _means("nao", {2000: 1.0, 2001: 2.0, 2002: None, 2003: 0.0})
+    weather = {
+        2000: {"mean_temperature": 40.0},
+        2001: {"mean_temperature": None},
+        2003: {"mean_temperature": 30.0},
+    }
+
+    [composite] = phase_composites(window_means, weather, ["mean_temperature"])
+
+    assert composite["cadence"] == "daily"
+    phases = composite["phases"]
+    # 2001 has no temperature, so only 2000 and 2003 form the baseline.
+    assert composite["all_years"]["mean_temperature"] == pytest.approx(35.0)
+    assert phases["positive"]["years"] == [2000, 2001]
+    assert phases["positive"]["mean"]["mean_temperature"] == pytest.approx(40.0)
+    assert phases["positive"]["count"]["mean_temperature"] == 1
+    assert phases["negative"]["year_count"] == 0
+    assert phases["negative"]["mean"]["mean_temperature"] is None
+    assert phases["negative"]["anomaly"]["mean_temperature"] is None
+
+
+def test_phase_composites_with_no_matching_weather():
+    [composite] = phase_composites(_means("ao", {2000: 1.0}), {}, ["precipitation"])
+
+    assert composite["all_years"]["precipitation"] is None
+    assert composite["phases"]["positive"]["year_count"] == 0

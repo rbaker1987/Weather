@@ -449,6 +449,33 @@
             </table>
           </div>
         </div>
+        <div id="climateCompositePanel" class="mt-3 d-none">
+          <h6 class="climate-subsection-title">Weather by index phase</h6>
+          <p id="climateCompositeSummary" class="text-muted small mb-2"></p>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div style="position: relative; height: 260px">
+                <canvas id="climateCompositeTempChart" role="img" aria-label="Mean temperature anomaly by index phase"></canvas>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div style="position: relative; height: 260px">
+                <canvas id="climateCompositePrecipChart" role="img" aria-label="Precipitation anomaly by index phase"></canvas>
+              </div>
+            </div>
+          </div>
+          <details class="mt-2 small">
+            <summary>Show the numbers</summary>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0">
+                <thead>
+                  <tr><th>Index</th><th>Phase</th><th>Years</th><th>Temp anomaly (&deg;F)</th><th>Precip anomaly (in/day)</th></tr>
+                </thead>
+                <tbody id="climateCompositeBody"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
       </div>
     </div>
   </div>
@@ -648,6 +675,7 @@
         }
       if (climateEventHighlights) climateEventHighlights.replaceChildren();
       if (climateEventPanel) climateEventPanel.classList.add('d-none');
+      document.getElementById('climateCompositePanel')?.classList.add('d-none');
       if (climateEmpty) climateEmpty.classList.add('d-none');
       if (climatePrompt) climatePrompt.classList.add('d-none');
 
@@ -784,6 +812,7 @@
                 climateStatus.textContent = `Showing ${data.correlations.length} correlations for the centered week around ${data.calendar_day} across ${data.year_count} completed years. * = statistically significant (p < 0.05); † = small sample, read with caution; hover a value for Spearman, detrended r, and confidence interval.`;
           }
           renderAnalogYears(data.analogs);
+          renderComposites(data.composites);
           enableClimateCsv(data);
           const caveatList = document.getElementById('climateAnalysisCaveats');
           if (caveatList) {
@@ -912,6 +941,98 @@
       const button = document.getElementById('loadSeasonalOutlookBtn');
       if (button) button.addEventListener('click', loadSeasonalOutlook);
   });
+
+  // Index-phase composites: mean weather in each phase's years minus the all-years mean.
+  const compositeCharts = {};
+  const COMPOSITE_PHASES = [
+      { key: 'negative', label: 'Negative (\u2264 \u22120.5)', color: '#4c78a8' },
+      { key: 'neutral', label: 'Neutral', color: '#9e9e9e' },
+      { key: 'positive', label: 'Positive (\u2265 +0.5)', color: '#e45756' },
+  ];
+
+  function compositeIndexLabel(item) {
+      const name = item.index === 'oni' ? 'ENSO' : item.index.toUpperCase();
+      return item.cadence === 'monthly' ? `${name} (monthly)` : name;
+  }
+
+  function drawCompositeChart(canvasId, composites, field, unit, places) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (compositeCharts[canvasId]) compositeCharts[canvasId].destroy();
+      const datasets = COMPOSITE_PHASES.map((phase) => ({
+          label: phase.label,
+          data: composites.map((item) => item.phases[phase.key].anomaly[field]),
+          // Phases resting on few years are drawn faded.
+          backgroundColor: composites.map((item) => phase.color + (item.phases[phase.key].warnings.length ? '66' : 'ff')),
+          borderColor: phase.color,
+          borderWidth: 1,
+          phaseKey: phase.key,
+      }));
+      compositeCharts[canvasId] = new Chart(canvas, {
+          type: 'bar',
+          data: { labels: composites.map(compositeIndexLabel), datasets },
+          options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                  title: { display: true, text: field === 'mean_temperature' ? `Mean temperature anomaly (${unit})` : `Precipitation anomaly (${unit})` },
+                  tooltip: {
+                      callbacks: {
+                          label: (context) => {
+                              const phase = composites[context.dataIndex].phases[context.dataset.phaseKey];
+                              const count = phase.count[field] || 0;
+                              const value = context.parsed.y;
+                              const shown = value == null ? 'no years' : `${value >= 0 ? '+' : ''}${value.toFixed(places)} ${unit}`;
+                              return `${context.dataset.label}: ${shown}, n=${count}${phase.warnings.length ? ' (few years: read with caution)' : ''}`;
+                          },
+                      },
+                  },
+              },
+              scales: { y: { title: { display: true, text: unit } } },
+          },
+      });
+  }
+
+  function renderComposites(composites) {
+      const panel = document.getElementById('climateCompositePanel');
+      const body = document.getElementById('climateCompositeBody');
+      const summary = document.getElementById('climateCompositeSummary');
+      if (!panel || !body || !summary) return;
+      body.replaceChildren();
+      const order = ['nao', 'ao', 'pna', 'oni', 'epo', 'wpo'];
+      const items = (composites || [])
+          .filter((item) => item.all_years.mean_temperature != null || item.all_years.precipitation != null)
+          .sort((a, b) => order.indexOf(a.index) - order.indexOf(b.index));
+      if (!items.length) {
+          panel.classList.add('d-none');
+          return;
+      }
+      summary.textContent = 'Each bar is the average for the years in that phase minus the average over all years, '
+          + 'using the same centered week. Phases split at \u00b10.5 (for ENSO, positive is El Ni\u00f1o and negative La Ni\u00f1a). '
+          + 'Faded bars rest on fewer than 10 years; a few years can differ by chance, so read small bars with caution.';
+      drawCompositeChart('climateCompositeTempChart', items, 'mean_temperature', '\u00b0F', 1);
+      drawCompositeChart('climateCompositePrecipChart', items, 'precipitation', 'in/day', 3);
+      const signed = (value, places) => (value == null ? 'n/a' : (value >= 0 ? '+' : '') + Number(value).toFixed(places));
+      items.forEach((item) => {
+          COMPOSITE_PHASES.forEach((phase) => {
+              const entry = item.phases[phase.key];
+              const row = document.createElement('tr');
+              [
+                  compositeIndexLabel(item),
+                  phase.label,
+                  String(entry.year_count) + (entry.warnings.length ? ' \u2020' : ''),
+                  signed(entry.anomaly.mean_temperature, 1),
+                  signed(entry.anomaly.precipitation, 3),
+              ].forEach((text) => {
+                  const cell = document.createElement('td');
+                  cell.textContent = text;
+                  row.appendChild(cell);
+              });
+              body.appendChild(row);
+          });
+      });
+      panel.classList.remove('d-none');
+  }
 
   function renderAnalogYears(analogs) {
       const panel = document.getElementById('climateAnalogPanel');

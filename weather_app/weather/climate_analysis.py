@@ -268,3 +268,96 @@ def rank_analog_years(
         "year_count": len(years),
         "years": ranked[:top],
     }
+
+
+# Index phase threshold in index units (standard deviations for the daily indices, deg C
+# for ENSO's ONI, where +/-0.5 is NOAA's El Nino / La Nina line).
+PHASE_THRESHOLD = 0.5
+# A phase composite averages only the years in that phase, so it needs a floor too.
+MIN_PHASE_YEARS = 10
+PHASES = ("negative", "neutral", "positive")
+
+
+def index_phase(value: float, threshold: float = PHASE_THRESHOLD) -> str:
+    """``positive`` at or above +threshold, ``negative`` at or below -threshold."""
+    if value >= threshold:
+        return "positive"
+    if value <= -threshold:
+        return "negative"
+    return "neutral"
+
+
+def phase_composites(
+    window_means: Iterable[dict[str, Any]],
+    weather_by_year: dict[int, dict[str, Any]],
+    fields: Iterable[str],
+    threshold: float = PHASE_THRESHOLD,
+) -> list[dict[str, Any]]:
+    """Average weather in the years of each index phase, as anomalies from all years.
+
+    ``window_means`` are the per-year index values (``index``, ``date``, ``value``,
+    ``cadence``) and ``weather_by_year`` the matching weekly weather. For each index,
+    only years with both an index value and that field are used, so a phase's anomaly
+    is measured against the same years' overall mean; ``count`` gives the years behind
+    each field's mean. Phases with fewer than ``MIN_PHASE_YEARS`` years carry a
+    ``few_years`` warning; an empty phase has no mean.
+    """
+    fields = tuple(fields)
+    by_index: dict[str, list[tuple[int, float]]] = {}
+    cadence: dict[str, str] = {}
+    for item in window_means:
+        if item.get("value") is None:
+            continue
+        year = int(str(item["date"])[:4])
+        by_index.setdefault(item["index"], []).append((year, float(item["value"])))
+        cadence[item["index"]] = item.get("cadence", "daily")
+
+    composites = []
+    for key in sorted(by_index):
+        all_years: dict[str, float | None] = {}
+        phases: dict[str, dict[str, Any]] = {
+            phase: {
+                "years": [],
+                "year_count": 0,
+                "count": {},
+                "mean": {},
+                "anomaly": {},
+            }
+            for phase in PHASES
+        }
+        for field in fields:
+            pairs = [
+                (year, value, weather_by_year[year][field])
+                for year, value in by_index[key]
+                if year in weather_by_year
+                and weather_by_year[year].get(field) is not None
+            ]
+            overall = fmean(weather for _, _, weather in pairs) if pairs else None
+            all_years[field] = overall
+            for phase in PHASES:
+                values = [w for _, v, w in pairs if index_phase(v, threshold) == phase]
+                mean = fmean(values) if values else None
+                phases[phase]["count"][field] = len(values)
+                phases[phase]["mean"][field] = mean
+                phases[phase]["anomaly"][field] = calculate_anomaly(mean, overall)
+        for phase in PHASES:
+            years = sorted(
+                year
+                for year, value in by_index[key]
+                if index_phase(value, threshold) == phase and year in weather_by_year
+            )
+            phases[phase]["years"] = years
+            phases[phase]["year_count"] = len(years)
+            phases[phase]["warnings"] = (
+                ["few_years"] if len(years) < MIN_PHASE_YEARS else []
+            )
+        composites.append(
+            {
+                "index": key,
+                "cadence": cadence[key],
+                "threshold": threshold,
+                "all_years": all_years,
+                "phases": phases,
+            }
+        )
+    return composites

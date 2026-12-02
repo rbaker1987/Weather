@@ -19,6 +19,7 @@ from weather.climate_analysis import (
     correlation_significance,
     detrend_by_year,
     multiple_testing_summary,
+    phase_composites,
     rank_analog_years,
     reliability_warnings,
 )
@@ -62,6 +63,7 @@ class ClimateAnalysisAPIView(APIView):
     first_year = 1950
     window_days = 7
     weather_fields = ("mean_temperature", "precipitation", "wind_speed", "snowfall")
+    composite_fields = ("mean_temperature", "precipitation")
     supported_index_keys = INDEX_KEYS
 
     def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
@@ -136,6 +138,11 @@ class ClimateAnalysisAPIView(APIView):
         )
         multiple_testing = multiple_testing_summary(correlations + event_correlations)
         analogs = self._analogs(series, indices, weekly_weather, month, day)
+        composites = phase_composites(
+            indices,
+            {center.year: item for center, item in weekly_weather.items()},
+            self.composite_fields,
+        )
         monthly_indices = {
             item["index"] for item in indices if item["cadence"] == "monthly"
         }
@@ -154,6 +161,7 @@ class ClimateAnalysisAPIView(APIView):
                 "event_thresholds": event_thresholds,
                 "multiple_testing": multiple_testing,
                 "analogs": analogs,
+                "composites": composites,
                 "caveats": build_caveats(
                     len(weekly_weather), multiple_testing, monthly_indices
                 )

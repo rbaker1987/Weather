@@ -355,3 +355,23 @@ def test_analog_years_handle_feb_29_when_this_year_has_no_leap_day(monkeypatch):
 
     assert result["year_count"] == len(leap_years)
     assert not any("six weeks" in c for c in result["caveats"])
+
+
+def test_climate_analysis_returns_index_phase_composites(long_history):
+    long_history(1, 1)
+
+    response = APIClient().get(URL, {**PARAMS, "index": "nao"})
+
+    [composite] = response.data["composites"]
+    assert composite["index"] == "nao"
+    assert composite["cadence"] == "daily"
+    phases = composite["phases"]
+    # NAO is 0 in 2010 (neutral) and 1-12 afterwards (positive); no negative years.
+    assert phases["neutral"]["years"] == [2010]
+    assert phases["positive"]["year_count"] == 12
+    assert phases["negative"]["year_count"] == 0
+    assert composite["all_years"]["mean_temperature"] == pytest.approx(16.0)
+    assert phases["positive"]["anomaly"]["mean_temperature"] == pytest.approx(0.5)
+    assert phases["neutral"]["anomaly"]["mean_temperature"] == pytest.approx(-6.0)
+    assert phases["positive"]["warnings"] == []
+    assert phases["neutral"]["warnings"] == ["few_years"]
