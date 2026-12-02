@@ -196,8 +196,8 @@ class HourlyForecastForLocationAPIView(APIView):
                             and wind_speed is not None
                         ):
                             apparent_temp = calculate_apparent_temperature(
-                                temperature_f=temp,
-                                humidity=humidity,
+                                temp_f=temp,
+                                humidity_pct=humidity,
                                 wind_speed_mph=wind_speed,
                             )
                     except Exception as e:

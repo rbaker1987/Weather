@@ -41,17 +41,14 @@ def test_hourly_api_calculates_apparent_temperature_when_missing():
             ],
         ),
         patch("weather.api.hourly_forecast_api.TimezoneFinder") as finder,
-        patch(
-            "weather.api.hourly_forecast_api.calculate_apparent_temperature",
-            return_value=20,
-        ) as apparent,
     ):
         finder.return_value.timezone_at.return_value = "UTC"
         response = Client().get("/api/hourly_forecast/?lat=30&lon=-97&hours=1")
 
     assert response.status_code == 200
-    assert response.json()["hours"][0]["apparentTemp"] == 20
-    apparent.assert_called_once_with(temperature_f=30, humidity=80, wind_speed_mph=15)
+    # NWS wind chill for 30 F at 15 mph, computed by the real function (not mocked, so
+    # a wrong keyword argument cannot hide behind the view's broad except).
+    assert response.json()["hours"][0]["apparentTemp"] == 19
 
 
 @pytest.mark.django_db
