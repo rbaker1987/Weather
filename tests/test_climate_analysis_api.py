@@ -383,3 +383,23 @@ def test_climate_analysis_returns_index_phase_composites(long_history):
     assert phases["neutral"]["warnings"]["mean_temperature"] == ["few_years"]
     assert response.data["composite_testing"]["tests"] == 6
     assert any(c.startswith("Index phase composites") for c in response.data["caveats"])
+
+
+def test_weekly_weather_drops_a_field_missing_on_more_than_one_day():
+    center = date(2020, 1, 15)
+    weather = {
+        center + timedelta(days=offset): WeatherDay(
+            mean_temperature=50.0,
+            # Rain is missing on two days and snow on one.
+            precipitation=None if offset in (-3, 3) else 0.2,
+            snowfall=None if offset == 0 else 0.0,
+        )
+        for offset in range(-3, 4)
+    }
+
+    [week] = ClimateAnalysisAPIView()._weekly_weather(weather, [2020], 1, 15).values()
+
+    assert week["mean_temperature"] == pytest.approx(50.0)
+    assert week["precipitation"] is None
+    assert week["snowfall"] == pytest.approx(0.0)
+    assert week["wind_speed"] is None

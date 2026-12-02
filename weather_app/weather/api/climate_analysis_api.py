@@ -13,6 +13,7 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from weather.climate_analysis import (
+    MIN_WINDOW_DAYS,
     build_caveats,
     calculate_pearson_correlation,
     calculate_spearman_correlation,
@@ -281,8 +282,11 @@ class ClimateAnalysisAPIView(APIView):
                     for row in rows
                     if getattr(row, field) is not None
                 ]
+                # A field missing on more than one day of the week is not a weekly value.
                 values[field] = (
-                    sum(field_values) / len(field_values) if field_values else None
+                    sum(field_values) / len(field_values)
+                    if len(field_values) >= MIN_WINDOW_DAYS
+                    else None
                 )
             weekly[center] = {
                 "date": center.isoformat(),
