@@ -1,4 +1,4 @@
-# Weather app roadmap (2026-11-30)
+# Weather app roadmap (2026-12-02)
 
 Constraint that shapes everything: Render **free** web service, no permanent DB, no paid services.
 Sleeping instance (cold starts), ephemeral disk, one worker. Every upgrade must be stateless-first.
@@ -38,14 +38,19 @@ Merged 2026-11-19 (the 2026-11-18 plan, tracks B to E):
 CI follow-ups: whole-repo lint green on master (#117, #118), whole-repo lint on every PR (#120),
 pre-PR lint script fix (#121), quieter Dependabot PRs (#122, #123).
 
-Not started: Track M (meteogram), C5 composite plots, D3 alert polygons, and Track F (mypy,
-`views.py` split, test consolidation, `pip-audit`, local TLS).
+Merged 2026-11-30 to 2026-12-01 (Track M, the model-run meteogram): M0 #125, M1 #126, M2 #128,
+M3 #129, M4 #130, M5 #132, plus follow-ups #127, #131 and #133 (see Track M below).
+
+Built 2026-12-02 in one PR (the rest of the plan): F5 `pip-audit`, F2-F3 `views/` package, F1 mypy
+gate (it found the hourly feels-like bug, fixed in the same PR), F4 test files grouped by module,
+D3 alert shapes on the radar map, C5 index-phase composites, F6 truststore in `manage.py`. With that,
+every planned item is done; what remains is the "Before going public" list.
 
 ## Known findings
 
-- Python `requests` cannot verify TLS on the owner's Windows machine (curl can). Workaround:
-  `truststore` is installed in `.venv` (not a project dependency); calling
-  `truststore.inject_into_ssl()` before Django starts makes live upstream calls work locally (F6).
+- Python `requests` cannot verify TLS on the owner's Windows machine (curl can). Fixed by F6:
+  `truststore` is a dev dependency and `manage.py` calls `truststore.inject_into_ssl()` when it is
+  installed (`WEATHER_TRUSTSTORE=0` skips it); production never runs it.
 - `npm run lint:js` shows about 550 CRLF-only errors locally; files are clean as LF.
 - Open-Meteo's free tier is non-commercial and rate-limited: the main risk of going public.
 - NOAA retired NAM on 2026-11-03 and replaced it with RRFS. The app now offers RRFS
@@ -78,7 +83,7 @@ Not started: Track M (meteogram), C5 composite plots, D3 alert polygons, and Tra
 
 ## Plan (PRs by track)
 
-Order: Track M, then C5 and D3, with F as filler.
+Every track below is built (see Done).
 
 ### Track M: model-run meteogram
 
@@ -169,31 +174,62 @@ needs a loading state. Plotly's cartesian build is 1.3 MB (about 450 KB compress
 
 ### Track C: climate analysis
 
-| PR  | Content                                    | Depends on | Size |
-| --- | ------------------------------------------ | ---------- | ---- |
-| C5  | Composite plots per index phase (optional) | C3         | M    |
+| PR  | Content                                           | Depends on | Size |
+| --- | ------------------------------------------------- | ---------- | ---- |
+| C5  | Composite plots per index phase (optional, built) | C3         | M    |
 
 Review with the `climate-reviewer` agent. C1 to C4 are merged (see Done).
 
+**C5 (built).** `climate_analysis.phase_composites` splits the completed years by each index's
+window value: negative at or below -0.5, positive at or above +0.5, neutral between. Daily indices
+are first standardized across the years shown (CDAS NAO/AO/PNA and the per-month EPO/WPO z-scores
+have different spreads, and a 7-day mean narrows them), so their split is +/-0.5 SD; ENSO's ONI keeps
+its own units, +/-0.5 deg C, labeled as warm or cool ENSO states rather than official El Nino / La
+Nina episodes. Daily windows averaged over fewer than 6 days are skipped. For mean temperature and
+precipitation each phase gets its mean, its anomaly from the mean of the same years, per-field
+counts, a per-field `few_years` warning under 10 years, and a seeded permutation-test p-value
+against the other years. `/api/climate-analysis/` returns `composites` and `composite_testing`
+(tests run, significant, expected by chance), with a matching caveat. The place page draws two
+grouped bar charts (faded for few years; n and p in the tooltip) and a collapsible table that marks
+p < 0.05 with \* and few years with a dagger. ENSO is labeled "(monthly)".
+
 ### Track D: radar and map (US only)
 
-| PR  | Content                                  | Depends on | Size |
-| --- | ---------------------------------------- | ---------- | ---- |
-| D3  | NWS alert polygons on the map (optional) | D1, B1     | S    |
+| PR  | Content                                         | Depends on | Size |
+| --- | ----------------------------------------------- | ---------- | ---- |
+| D3  | NWS alert polygons on the map (optional, built) | D1, B1     | S    |
 
 D1 and D2 are merged (see Done).
 
+**D3 (built).** `/api/place/alert-shapes/?latitude=&longitude=` returns the active alerts at the
+place as GeoJSON, from the same cached `alerts/active?point=` response as the alerts panel. Alerts
+with a polygon use it; zone-based alerts are drawn with their affected zones' outlines (only
+`api.weather.gov/zones/` URLs, cached a day, fetched in parallel, at most 12 per request, the rest
+counted in `skipped_zones`). The radar map adds a "Weather alerts" layer, outlined by severity, with
+a popup per alert.
+
 ### Track F: code health (filler)
 
-| PR    | Content                                                                                                                                             | Size |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| F1    | Get mypy green on the 3.14 target and keep it a gate                                                                                                | S-M  |
-| F2-F3 | Split `views.py` into `views/place.py`, `views/models.py`, `views/climate.py`. No behavior change (much smaller since M5 removed `ModelDetailView`) | S-M  |
-| F4    | Consolidate branch-coverage-named test files; delete tests of removed code                                                                          | S    |
-| F5    | `pip-audit` in CI and weekly Dependabot                                                                                                             | S    |
-| F6    | Fix local Python TLS (machine issue, not code)                                                                                                      | S    |
+| PR    | Content                                                                            | Size |
+| ----- | ---------------------------------------------------------------------------------- | ---- |
+| F1    | Get mypy green on the 3.14 target and keep it a gate (built)                       | S-M  |
+| F2-F3 | Split `views.py` into a `views/` package by page; no behavior change (built)       | S-M  |
+| F4    | Consolidate branch-coverage-named test files; delete tests of removed code (built) | S    |
+| F5    | `pip-audit` in CI (built); Dependabot stays monthly                                | S    |
+| F6    | Fix local Python TLS (built: truststore in `manage.py`)                            | S    |
 
-F2-F3 became small once M5 removed `ModelDetailView` (`views.py` is about 250 lines).
+- **F1:** every function in `weather_app/weather` is annotated under the strict settings in
+  `pyproject.toml`; the lint job installs the project with its stubs and fails on any mypy error.
+  It found that the hourly API passed wrong keyword names to `calculate_apparent_temperature`, so
+  feels-like was always empty when NWS left it out (fixed, with a test that no longer mocks it).
+- **F2-F3:** `views/pages.py` (home, regional reports), `views/place.py` (place page and panels),
+  `views/models.py` (models page, meteogram, the old `/models/<name>/` redirect). There is no
+  climate page view, so there is no `views/climate.py`.
+- **F4:** coverage-gap files were merged into the module they test (hourly forecast, model
+  comparison, template tags, upstream, place) or renamed after it; no test of removed code was left.
+- **F5:** `.github/workflows/pip-audit.yml` audits a fresh install of the production dependencies
+  on every PR and weekly. Weekly Dependabot was not added: #122 made it monthly with pip version
+  PRs off on purpose, because without a lock file they only raised minimums on paper.
 
 ## Before going public
 
