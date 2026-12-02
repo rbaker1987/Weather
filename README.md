@@ -159,7 +159,7 @@ python manage.py update_forecasts --locations uuid1 uuid2
 **Backend:**
 
 - `weather/models.py` - Location, Forecast, Alert models
-- `weather/views.py` - Django page views (home, place, models, meteogram); `weather/meteogram.py` - one model run at a place for the meteogram
+- `weather/views/` - Django page views: `pages.py` (home, regional reports), `place.py` (place page and panels), `models.py` (models page, meteogram); `weather/meteogram.py` - one model run at a place for the meteogram
 - `weather/services.py` - NWS API integration
 - `weather/utils/` - Geocoding, apparent temperature, datetime utilities
 - `weather/api/hourly_forecast_api.py` - Hourly forecast API (NWS)

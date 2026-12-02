@@ -16,7 +16,7 @@ Rules:
 
 Procedure for a slice:
 
-1. Map every reference first (Grep models, views, urls, templates, JS, admin, tests, settings, management commands, docs). Watch `weather_app/weather/views.py` (~3.8k lines).
+1. Map every reference first (Grep models, views, urls, templates, JS, admin, tests, settings, management commands, docs). Page views live in the `weather_app/weather/views/` package.
 2. Remove code, templates, URLs, JS, and tests together; keep migrations consistent (`makemigrations --check --dry-run` must be clean).
 3. Many files use CRLF. Edit in ways that preserve `\r\n`; verify with `git diff --stat` that no diff is whole-file.
 4. Re-run `ruff check` and `ruff format` (unused imports are the usual fallout), then the full pytest suite with `--cov=weather --cov-fail-under=90`. Add tests for new code so diff coverage stays >= 80%.
