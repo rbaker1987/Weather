@@ -285,7 +285,12 @@ def long_history(monkeypatch):
             "nao",
             "daily",
             "https://example.com/nao",
-            {date(year, month, day): float(year - 2010) for year in range(2010, 2023)}
+            # A full window of the year's value, so each yearly mean counts for composites.
+            {
+                date(year, month, day) + timedelta(days=offset): float(year - 2010)
+                for year in range(2010, 2023)
+                for offset in range(-3, 4)
+            }
             | {date(2022, 12, 31): 12.0},
         )
         monkeypatch.setattr(
@@ -365,13 +370,16 @@ def test_climate_analysis_returns_index_phase_composites(long_history):
     [composite] = response.data["composites"]
     assert composite["index"] == "nao"
     assert composite["cadence"] == "daily"
+    assert composite["scale"] == "standardized"
     phases = composite["phases"]
-    # NAO is 0 in 2010 (neutral) and 1-12 afterwards (positive); no negative years.
-    assert phases["neutral"]["years"] == [2010]
-    assert phases["positive"]["year_count"] == 12
-    assert phases["negative"]["year_count"] == 0
+    # NAO 0-12 standardizes to about -1.6..+1.6: five years each side of +/-0.5.
+    assert phases["negative"]["years"] == list(range(2010, 2015))
+    assert phases["neutral"]["years"] == [2015, 2016, 2017]
+    assert phases["positive"]["years"] == list(range(2018, 2023))
     assert composite["all_years"]["mean_temperature"] == pytest.approx(16.0)
-    assert phases["positive"]["anomaly"]["mean_temperature"] == pytest.approx(0.5)
-    assert phases["neutral"]["anomaly"]["mean_temperature"] == pytest.approx(-6.0)
-    assert phases["positive"]["warnings"] == []
-    assert phases["neutral"]["warnings"] == ["few_years"]
+    assert phases["positive"]["anomaly"]["mean_temperature"] == pytest.approx(4.0)
+    assert phases["negative"]["anomaly"]["mean_temperature"] == pytest.approx(-4.0)
+    assert phases["positive"]["p_value"]["mean_temperature"] < 0.05
+    assert phases["neutral"]["warnings"]["mean_temperature"] == ["few_years"]
+    assert response.data["composite_testing"]["tests"] == 6
+    assert any(c.startswith("Index phase composites") for c in response.data["caveats"])

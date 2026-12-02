@@ -16,6 +16,8 @@ from weather.climate_analysis import (
     build_caveats,
     calculate_pearson_correlation,
     calculate_spearman_correlation,
+    composite_caveat,
+    composite_tests,
     correlation_significance,
     detrend_by_year,
     multiple_testing_summary,
@@ -143,6 +145,8 @@ class ClimateAnalysisAPIView(APIView):
             {center.year: item for center, item in weekly_weather.items()},
             self.composite_fields,
         )
+        composite_testing = multiple_testing_summary(composite_tests(composites))
+        composite_note = composite_caveat(composite_testing)
         monthly_indices = {
             item["index"] for item in indices if item["cadence"] == "monthly"
         }
@@ -162,9 +166,11 @@ class ClimateAnalysisAPIView(APIView):
                 "multiple_testing": multiple_testing,
                 "analogs": analogs,
                 "composites": composites,
+                "composite_testing": composite_testing,
                 "caveats": build_caveats(
                     len(weekly_weather), multiple_testing, monthly_indices
                 )
+                + ([composite_note] if composite_note else [])
                 + (analogs["caveats"] if analogs else []),
                 "unavailable_indices": sorted(index_errors),
                 "indexes_available": bool(indices),
