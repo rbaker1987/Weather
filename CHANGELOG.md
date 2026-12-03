@@ -15,6 +15,7 @@
 - `views.py` is split into a `views/` package by page; tests are grouped by the module they cover (#135).
 - The dev server checks TLS certificates against the OS store when `truststore` is installed; `WEATHER_TRUSTSTORE=0` turns it off (#135).
 - `weather_app/staticfiles/` (the `collectstatic` output, rebuilt on every deploy) is no longer tracked in git (#136).
+- `make test` runs the same pytest command as CI, and the `clear_cache.py` script, which never cleared a running server's cache, is removed (#137).
 
 ### Fixed
 
