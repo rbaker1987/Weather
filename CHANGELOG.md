@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-### Fixed
-
-- Hourly forecast sunrise and sunset are for the place's own day. In the Pacific time zone all year, and across the US in summer, the morning's sunrise was paired with the previous evening's sunset, so every hour got a night icon and the place page showed sunrise and sunset swapped. The page also looks up today's sunrise by the place's date instead of the UTC date (#140).
-
 ### Added
 
 - Active NWS alerts drawn on the place page's radar map, coloured by severity, with a "Weather alerts" layer toggle (#135).
@@ -27,3 +23,4 @@
 - Hourly feels-like was always empty because the apparent-temperature call used the wrong argument names (#135).
 - Climate analysis weekly averages no longer use a field that is missing on more than one day of the week (#135).
 - The East Texas and NM Mountains reports count their age in their own time zone, so an evening visit no longer calls a one-day-old report "2 days old" (#139).
+- Hourly forecast sunrise and sunset are for the place's own day. In the Pacific time zone all year, and across the US in summer, the morning's sunrise was paired with the previous evening's sunset, so every hour got a night icon and the place page showed sunrise and sunset swapped. The page also looks up today's sunrise by the place's date instead of the UTC date (#140).
