@@ -6,18 +6,23 @@ import calendar
 import logging
 from datetime import date, timedelta
 from math import ceil
+from typing import TYPE_CHECKING, Any
 
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from weather.climate_analysis import (
+    MIN_WINDOW_DAYS,
     build_caveats,
     calculate_pearson_correlation,
     calculate_spearman_correlation,
+    composite_caveat,
+    composite_tests,
     correlation_significance,
     detrend_by_year,
     multiple_testing_summary,
+    phase_composites,
     rank_analog_years,
     reliability_warnings,
 )
@@ -29,6 +34,11 @@ from weather.climate_data import (
     latest_index_values,
 )
 from weather.place_service import validate_coordinates
+
+if TYPE_CHECKING:
+    from rest_framework.request import Request
+
+    from weather.climate_data import IndexSeries
 
 logger = logging.getLogger("weather")
 
@@ -43,7 +53,7 @@ class ClimateIndicesAPIView(APIView):
     permission_classes = []
     throttle_classes = [ClimateAnalysisThrottle]
 
-    def get(self, request, *args, **kwargs):
+    def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         latest, unavailable = latest_index_values()
         return Response({"indices": latest, "unavailable_indices": unavailable})
 
@@ -56,9 +66,10 @@ class ClimateAnalysisAPIView(APIView):
     first_year = 1950
     window_days = 7
     weather_fields = ("mean_temperature", "precipitation", "wind_speed", "snowfall")
+    composite_fields = ("mean_temperature", "precipitation")
     supported_index_keys = INDEX_KEYS
 
-    def get(self, request, *args, **kwargs):
+    def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         try:
             latitude, longitude = validate_coordinates(
                 request.query_params.get("lat"), request.query_params.get("lon")
@@ -130,6 +141,13 @@ class ClimateAnalysisAPIView(APIView):
         )
         multiple_testing = multiple_testing_summary(correlations + event_correlations)
         analogs = self._analogs(series, indices, weekly_weather, month, day)
+        composites = phase_composites(
+            indices,
+            {center.year: item for center, item in weekly_weather.items()},
+            self.composite_fields,
+        )
+        composite_testing = multiple_testing_summary(composite_tests(composites))
+        composite_note = composite_caveat(composite_testing)
         monthly_indices = {
             item["index"] for item in indices if item["cadence"] == "monthly"
         }
@@ -148,20 +166,30 @@ class ClimateAnalysisAPIView(APIView):
                 "event_thresholds": event_thresholds,
                 "multiple_testing": multiple_testing,
                 "analogs": analogs,
+                "composites": composites,
+                "composite_testing": composite_testing,
                 "caveats": build_caveats(
                     len(weekly_weather), multiple_testing, monthly_indices
                 )
+                + ([composite_note] if composite_note else [])
                 + (analogs["caveats"] if analogs else []),
                 "unavailable_indices": sorted(index_errors),
                 "indexes_available": bool(indices),
             }
         )
 
-    def _analogs(self, series, indices, weekly_weather, month, day):
+    def _analogs(
+        self,
+        series: dict[str, IndexSeries],
+        indices: list[dict[str, Any]],
+        weekly_weather: dict[date, dict[str, Any]],
+        month: int,
+        day: int,
+    ) -> dict[str, Any] | None:
         """Years whose index state best matches the latest published values."""
         today = date.today()
-        current = {}
-        as_of = {}
+        current: dict[str, float] = {}
+        as_of: dict[str, str] = {}
         for key, item in series.items():
             found = item.latest(today)
             if found is not None:
@@ -173,7 +201,7 @@ class ClimateAnalysisAPIView(APIView):
 
         by_year = {center.year: item for center, item in weekly_weather.items()}
 
-        def outcome(field, years):
+        def outcome(field: str, years: list[int]) -> float | None:
             values = [
                 by_year[year][field]
                 for year in years
@@ -216,7 +244,7 @@ class ClimateAnalysisAPIView(APIView):
             "caveats": caveats,
         }
 
-    def _serialize_weather(self, observation):
+    def _serialize_weather(self, observation: Any) -> dict[str, Any]:
         if isinstance(observation, dict):
             return observation
         return {
@@ -229,8 +257,14 @@ class ClimateAnalysisAPIView(APIView):
             "snowfall": observation.snowfall,
         }
 
-    def _weekly_weather(self, weather_by_date, years, month, day):
-        weekly = {}
+    def _weekly_weather(
+        self,
+        weather_by_date: dict[date, Any],
+        years: list[int],
+        month: int,
+        day: int,
+    ) -> dict[date, dict[str, Any]]:
+        weekly: dict[date, dict[str, Any]] = {}
         half_window = self.window_days // 2
         for year in years:
             center = date(year, month, day)
@@ -241,15 +275,18 @@ class ClimateAnalysisAPIView(APIView):
             rows = [weather_by_date.get(item) for item in window_dates]
             if len(rows) != self.window_days or any(row is None for row in rows):
                 continue
-            values = {}
+            values: dict[str, float | None] = {}
             for field in self.weather_fields:
                 field_values = [
                     getattr(row, field)
                     for row in rows
                     if getattr(row, field) is not None
                 ]
+                # A field missing on more than one day of the week is not a weekly value.
                 values[field] = (
-                    sum(field_values) / len(field_values) if field_values else None
+                    sum(field_values) / len(field_values)
+                    if len(field_values) >= MIN_WINDOW_DAYS
+                    else None
                 )
             weekly[center] = {
                 "date": center.isoformat(),
@@ -259,14 +296,20 @@ class ClimateAnalysisAPIView(APIView):
             }
         return weekly
 
-    def _window_dates(self, center):
+    def _window_dates(self, center: date) -> list[date]:
         half_window = self.window_days // 2
         return [
             center + timedelta(days=offset)
             for offset in range(-half_window, half_window + 1)
         ]
 
-    def _window_mean_indices(self, series_by_key, years, month, day):
+    def _window_mean_indices(
+        self,
+        series_by_key: dict[str, IndexSeries],
+        years: list[int],
+        month: int,
+        day: int,
+    ) -> list[dict[str, Any]]:
         """Average each index over the same centered window used for weather."""
         results = []
         for index_key in sorted(series_by_key):
@@ -296,7 +339,9 @@ class ClimateAnalysisAPIView(APIView):
                 )
         return results
 
-    def _correlations(self, indices, weather_by_date):
+    def _correlations(
+        self, indices: list[dict[str, Any]], weather_by_date: dict[date, Any]
+    ) -> list[dict[str, Any]]:
         results = []
         for index_key in sorted({item["index"] for item in indices}):
             index_values = {
@@ -335,15 +380,19 @@ class ClimateAnalysisAPIView(APIView):
                 )
         return results
 
-    def _event_correlations(self, indices, weekly_weather):
+    def _event_correlations(
+        self,
+        indices: list[dict[str, Any]],
+        weekly_weather: dict[date, dict[str, Any]],
+    ) -> tuple[list[dict[str, Any]], dict[str, float]]:
         event_definitions = {
             "warm": ("mean_temperature", "high"),
             "cool": ("mean_temperature", "low"),
             "dry": ("precipitation", "low"),
             "wet": ("precipitation", "high"),
         }
-        thresholds = {}
-        events_by_year = {}
+        thresholds: dict[str, float] = {}
+        events_by_year: dict[str, dict[int, bool]] = {}
         for event_name, (field, direction) in event_definitions.items():
             values = [
                 item[field]
@@ -401,7 +450,7 @@ class ClimateAnalysisAPIView(APIView):
         return results, thresholds
 
     @staticmethod
-    def _weather_value(observation, field):
+    def _weather_value(observation: Any, field: str) -> Any:
         if observation is None:
             return None
         if isinstance(observation, dict):

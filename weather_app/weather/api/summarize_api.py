@@ -1,6 +1,7 @@
 import logging
 
 from rest_framework import status
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -15,9 +16,10 @@ class SummarizeForecastAPIView(APIView):
       - max_length: int (default 150)
     """
 
-    def post(self, request):
-        text = request.data.get("text", "").strip()
-        max_length = int(request.data.get("max_length", 120))
+    def post(self, request: Request) -> Response:
+        data = request.data if isinstance(request.data, dict) else {}
+        text = str(data.get("text", "")).strip()
+        max_length = int(data.get("max_length", 120))
 
         if not text:
             return Response(
@@ -38,7 +40,7 @@ class SummarizeForecastAPIView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-    def _simple_summarize(self, text, max_length):
+    def _simple_summarize(self, text: str, max_length: int) -> str:
         """
         Create a concise summary by extracting key weather information.
         Prioritizes: condition, temperature, timing, precipitation, wind.

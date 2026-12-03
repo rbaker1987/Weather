@@ -58,7 +58,9 @@ def _daily_values(hourly: dict[str, Any]) -> dict[str, dict[str, float]]:
     return days
 
 
-def _summarize(values: dict[str, float], limits: tuple[float, float], digits: int):
+def _summarize(
+    values: dict[str, float], limits: tuple[float, float], digits: int
+) -> dict[str, Any]:
     """Min / median / max / spread across models for one variable on one day."""
     ordered = sorted(values.values())
     mid = median(ordered)
