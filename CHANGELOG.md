@@ -14,6 +14,7 @@
 - mypy is now a CI gate, and every module in `weather_app/weather` is annotated (#135).
 - `views.py` is split into a `views/` package by page; tests are grouped by the module they cover (#135).
 - The dev server checks TLS certificates against the OS store when `truststore` is installed; `WEATHER_TRUSTSTORE=0` turns it off (#135).
+- `weather_app/staticfiles/` (the `collectstatic` output, rebuilt on every deploy) is no longer tracked in git (#136).
 
 ### Fixed
 
