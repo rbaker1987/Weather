@@ -6,8 +6,8 @@ class CoordinatesConverter:
 
     regex = r"-?\d{1,3}(?:\.\d+)?,-?\d{1,3}(?:\.\d+)?"
 
-    def to_python(self, value):
+    def to_python(self, value: str) -> str:
         return value
 
-    def to_url(self, value):
+    def to_url(self, value: object) -> str:
         return str(value)

@@ -285,7 +285,12 @@ def long_history(monkeypatch):
             "nao",
             "daily",
             "https://example.com/nao",
-            {date(year, month, day): float(year - 2010) for year in range(2010, 2023)}
+            # A full window of the year's value, so each yearly mean counts for composites.
+            {
+                date(year, month, day) + timedelta(days=offset): float(year - 2010)
+                for year in range(2010, 2023)
+                for offset in range(-3, 4)
+            }
             | {date(2022, 12, 31): 12.0},
         )
         monkeypatch.setattr(
@@ -355,3 +360,46 @@ def test_analog_years_handle_feb_29_when_this_year_has_no_leap_day(monkeypatch):
 
     assert result["year_count"] == len(leap_years)
     assert not any("six weeks" in c for c in result["caveats"])
+
+
+def test_climate_analysis_returns_index_phase_composites(long_history):
+    long_history(1, 1)
+
+    response = APIClient().get(URL, {**PARAMS, "index": "nao"})
+
+    [composite] = response.data["composites"]
+    assert composite["index"] == "nao"
+    assert composite["cadence"] == "daily"
+    assert composite["scale"] == "standardized"
+    phases = composite["phases"]
+    # NAO 0-12 standardizes to about -1.6..+1.6: five years each side of +/-0.5.
+    assert phases["negative"]["years"] == list(range(2010, 2015))
+    assert phases["neutral"]["years"] == [2015, 2016, 2017]
+    assert phases["positive"]["years"] == list(range(2018, 2023))
+    assert composite["all_years"]["mean_temperature"] == pytest.approx(16.0)
+    assert phases["positive"]["anomaly"]["mean_temperature"] == pytest.approx(4.0)
+    assert phases["negative"]["anomaly"]["mean_temperature"] == pytest.approx(-4.0)
+    assert phases["positive"]["p_value"]["mean_temperature"] < 0.05
+    assert phases["neutral"]["warnings"]["mean_temperature"] == ["few_years"]
+    assert response.data["composite_testing"]["tests"] == 6
+    assert any(c.startswith("Index phase composites") for c in response.data["caveats"])
+
+
+def test_weekly_weather_drops_a_field_missing_on_more_than_one_day():
+    center = date(2020, 1, 15)
+    weather = {
+        center + timedelta(days=offset): WeatherDay(
+            mean_temperature=50.0,
+            # Rain is missing on two days and snow on one.
+            precipitation=None if offset in (-3, 3) else 0.2,
+            snowfall=None if offset == 0 else 0.0,
+        )
+        for offset in range(-3, 4)
+    }
+
+    [week] = ClimateAnalysisAPIView()._weekly_weather(weather, [2020], 1, 15).values()
+
+    assert week["mean_temperature"] == pytest.approx(50.0)
+    assert week["precipitation"] is None
+    assert week["snowfall"] == pytest.approx(0.0)
+    assert week["wind_speed"] is None

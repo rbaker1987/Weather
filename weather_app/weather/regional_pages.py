@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 from datetime import date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from .upstream import get_json
 
@@ -27,6 +28,10 @@ ICONS = {"sun", "moon", "pcloud", "cloud", "rain", "storm", "snow", "fog", "wind
 DATE_FORMAT = "%A, %b %d, %Y"
 # A report older than this many days gets a "may be out of date" note.
 STALE_AFTER_DAYS = 1
+# Each report is dated in its area's local time, so its age is counted there too (the
+# server clock is UTC on Render, already "tomorrow" on the evening of the report's day).
+EAST_TEXAS_TZ = "America/Chicago"
+NM_TZ = "America/Denver"
 
 
 class ReportUnavailableError(Exception):
@@ -61,13 +66,30 @@ def icon_name(name: Any) -> str:
     return name if name in ICONS else "pcloud"
 
 
-def issued_age_days(date_label: str, today: date | None = None) -> int | None:
-    """Whole days between the report's date and today, or None if it cannot be parsed."""
+def local_today(tz_name: str, now: datetime | None = None) -> date:
+    """Today's date in ``tz_name`` (``now`` must be timezone-aware when given)."""
+    zone = ZoneInfo(tz_name)
+    return (now or datetime.now(zone)).astimezone(zone).date()
+
+
+def issued_age_days(
+    date_label: str, today: date | None = None, tz_name: str = EAST_TEXAS_TZ
+) -> int | None:
+    """Whole days between the report's date and today in ``tz_name``.
+
+    Returns None if the date cannot be parsed.
+    """
     try:
         reported = datetime.strptime(date_label, DATE_FORMAT).date()
     except (TypeError, ValueError):
         return None
-    return ((today or date.today()) - reported).days
+    return ((today or local_today(tz_name)) - reported).days
+
+
+def _age(date_label: str, tz_name: str) -> dict[str, Any]:
+    """``age_days`` and whether the report is old enough for the out-of-date note."""
+    age = issued_age_days(date_label, tz_name=tz_name)
+    return {"age_days": age, "stale": age is not None and age > STALE_AFTER_DAYS}
 
 
 def _temps(day: dict[str, Any]) -> dict[str, Any]:
@@ -185,7 +207,7 @@ def east_texas_context(data: dict[str, Any]) -> dict[str, Any]:
             },
         ],
         "sources": data["sources"],
-        "age_days": issued_age_days(data["date_label"]),
+        **_age(data["date_label"], EAST_TEXAS_TZ),
     }
 
 
@@ -337,7 +359,7 @@ def nm_context(data: dict[str, Any]) -> dict[str, Any]:
             },
         ],
         "sources": data["sources"],
-        "age_days": issued_age_days(data["date_label"]),
+        **_age(data["date_label"], NM_TZ),
     }
 
 

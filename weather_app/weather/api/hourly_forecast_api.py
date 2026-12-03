@@ -1,5 +1,6 @@
 import contextlib
 import logging
+from datetime import date as date_type
 from datetime import datetime
 from datetime import timezone as dt_timezone
 
@@ -9,6 +10,7 @@ from astral import LocationInfo
 from astral.sun import sun
 from django.utils.dateparse import parse_date
 from rest_framework import status
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from timezonefinder import TimezoneFinder
@@ -17,7 +19,7 @@ from ..upstream import get_json
 from ..utils.apparent_temperature import calculate_apparent_temperature
 
 # Simple in-memory cache for timezone lookups keyed by rounded lat/lon
-_TZ_CACHE = {}
+_TZ_CACHE: dict[tuple[float, float], str] = {}
 
 GRID_CACHE_SECONDS = 24 * 60 * 60
 HOURLY_CACHE_SECONDS = 10 * 60
@@ -48,7 +50,7 @@ class HourlyForecastForLocationAPIView(APIView):
       - hours: int (optional, default 6)
     """
 
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         lat = request.GET.get("lat")
         lon = request.GET.get("lon")
         date_str = request.GET.get("date")
@@ -201,8 +203,8 @@ class HourlyForecastForLocationAPIView(APIView):
                             and wind_speed is not None
                         ):
                             apparent_temp = calculate_apparent_temperature(
-                                temperature_f=temp,
-                                humidity=humidity,
+                                temp_f=temp,
+                                humidity_pct=humidity,
                                 wind_speed_mph=wind_speed,
                             )
                     except Exception as e:
@@ -256,7 +258,7 @@ class HourlyForecastForLocationAPIView(APIView):
                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-    def _get_weather_icon(self, conditions, is_daytime=True):
+    def _get_weather_icon(self, conditions: str, is_daytime: bool = True) -> str:
         """Return Font Awesome icon name for weather condition."""
         c = conditions.lower()
         if "storm" in c or "thunder" in c or "t-storm" in c:
@@ -279,7 +281,9 @@ class HourlyForecastForLocationAPIView(APIView):
             return "cloud"
         return "cloud-sun" if is_daytime else "cloud-moon"
 
-    def _compute_sunrise_sunset(self, date, lat, lon):
+    def _compute_sunrise_sunset(
+        self, date: date_type, lat: float, lon: float
+    ) -> tuple[datetime, datetime]:
         """Calculate sunrise and sunset times using Astral library for accuracy.
 
         Returns UTC datetime objects for sunrise and sunset.

@@ -2,7 +2,7 @@
 
 import copy
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -56,6 +56,54 @@ def test_issued_age_days():
     assert rp.issued_age_days("Tuesday, Nov 17, 2026", today) == 2
     assert rp.issued_age_days("sometime", today) is None
     assert rp.issued_age_days(None, today) is None
+
+
+def test_local_today_uses_the_report_time_zone():
+    # 7 PM CST on Dec 3 is already Dec 4 in UTC.
+    evening = datetime(2026, 12, 4, 1, 0, tzinfo=UTC)
+    assert rp.local_today(rp.EAST_TEXAS_TZ, evening) == date(2026, 12, 3)
+    # 11:30 PM MST on Dec 3.
+    late = datetime(2026, 12, 4, 6, 30, tzinfo=UTC)
+    assert rp.local_today(rp.NM_TZ, late) == date(2026, 12, 3)
+    assert rp.local_today(rp.NM_TZ, datetime(2026, 12, 4, 7, 0, tzinfo=UTC)) == date(
+        2026, 12, 4
+    )
+
+
+def test_issued_age_days_defaults_to_today_in_the_given_zone():
+    with patch.object(rp, "local_today", return_value=date(2026, 12, 3)) as today:
+        age = rp.issued_age_days("Wednesday, Dec 02, 2026", tz_name=rp.NM_TZ)
+
+    assert age == 1
+    today.assert_called_once_with(rp.NM_TZ)
+
+
+@pytest.mark.parametrize(
+    ("label", "age", "stale"),
+    [
+        ("Thursday, Dec 03, 2026", 0, False),
+        ("Wednesday, Dec 02, 2026", 1, False),
+        ("Tuesday, Dec 01, 2026", 2, True),
+        ("not a date", None, False),
+    ],
+)
+@pytest.mark.parametrize(
+    ("section", "shape", "zone"),
+    [
+        ("east_texas", rp.east_texas_context, rp.EAST_TEXAS_TZ),
+        ("nm", rp.nm_context, rp.NM_TZ),
+    ],
+)
+def test_reports_are_stale_after_a_full_day(section, shape, zone, label, age, stale):
+    data = copy.deepcopy(FIXTURE[section])
+    data["date_label"] = label
+    with patch.object(rp, "local_today", return_value=date(2026, 12, 3)) as today:
+        context = shape(data)
+
+    assert context["age_days"] == age
+    assert context["stale"] is stale
+    if age is not None:
+        today.assert_called_once_with(zone)
 
 
 def test_east_texas_context_from_the_real_report():

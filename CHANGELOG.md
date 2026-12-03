@@ -8,4 +8,22 @@
 
 ### Added
 
+- Active NWS alerts drawn on the place page's radar map, coloured by severity, with a "Weather alerts" layer toggle (#135).
+- "Weather by index phase" on the climate analysis: temperature and precipitation anomalies for each teleconnection phase, with per-field counts, a permutation-test marker and a chance caveat (#135).
+- Weekly `pip-audit` dependency audit in CI, also run on every PR (#135).
 - Agent map in `CLAUDE.md`: which repo or shared agent handles each kind of work, and a changelog entry inside every PR (#134).
+
+### Changed
+
+- mypy is now a CI gate, and every module in `weather_app/weather` is annotated (#135).
+- `views.py` is split into a `views/` package by page; tests are grouped by the module they cover (#135).
+- The dev server checks TLS certificates against the OS store when `truststore` is installed; `WEATHER_TRUSTSTORE=0` turns it off (#135).
+- `weather_app/staticfiles/` (the `collectstatic` output, rebuilt on every deploy) is no longer tracked in git (#136).
+- `make test` runs the same pytest command as CI, and the `clear_cache.py` script, which never cleared a running server's cache, is removed (#137).
+- Unused functions are removed from `weather.js`, which loads on every page (#138).
+
+### Fixed
+
+- Hourly feels-like was always empty because the apparent-temperature call used the wrong argument names (#135).
+- Climate analysis weekly averages no longer use a field that is missing on more than one day of the week (#135).
+- The East Texas and NM Mountains reports count their age in their own time zone, so an evening visit no longer calls a one-day-old report "2 days old" (#139).
