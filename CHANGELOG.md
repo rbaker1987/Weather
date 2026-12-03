@@ -22,3 +22,4 @@
 
 - Hourly feels-like was always empty because the apparent-temperature call used the wrong argument names (#135).
 - Climate analysis weekly averages no longer use a field that is missing on more than one day of the week (#135).
+- The East Texas and NM Mountains reports count their age in their own time zone, so an evening visit no longer calls a one-day-old report "2 days old" (#139).

@@ -30,7 +30,7 @@
       <div class="when"><b>Forecast for {{ report.date_label }}</b><span>Issued {{ report.issued }} · Updated each morning</span></div>
     </header>
 
-    {% if report.age_days is not None and report.age_days > 1 %}
+    {% if report.stale %}
     <div class="status" role="status">
       <span class="chip watch"><i></i>This report is {{ report.age_days }} days old and may be out of date</span>
     </div>
