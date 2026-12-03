@@ -92,3 +92,13 @@ Every PR adds its own entry under `## Unreleased` in `CHANGELOG.md` before it's 
 
 - Many source files use CRLF line endings. When rewriting files with scripts, read bytes, preserve `\r\n`, and re-check with `git diff --stat` that the diff is not whole-file.
 - Re-run `ruff check` after removals: unused imports are the usual fallout.
+
+## PR hand-off rules
+
+Ralph's rules for any PR handed to him to merge:
+
+- Mark it ready for review first. Never hand over a draft.
+- Bring it up to date with the base branch, including everything merged since it was opened, and make sure CI passes on the updated branch.
+- Give him the link to each PR that's ready to merge.
+- Ralph merges PRs himself, by squash merge.
+- Usage pacing: the usage week resets Thursday 2 AM Central. Early in the week, work lightly so scheduled routines have usage all week. Heavier repo work waits for leftover usage, mainly the Wednesday evening push.
