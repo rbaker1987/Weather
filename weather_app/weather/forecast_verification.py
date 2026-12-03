@@ -115,6 +115,15 @@ def score_forecasts(
     }
 
 
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _place_today(utc_offset_seconds: int, now: datetime | None = None) -> date:
+    """Today's date where the place is, from its UTC offset."""
+    return ((now or _utc_now()) + timedelta(seconds=utc_offset_seconds)).date()
+
+
 def _nearest_station(latitude: float, longitude: float) -> dict[str, str]:
     properties = _get_json(
         f"https://api.weather.gov/points/{latitude},{longitude}", TTL_GRID
@@ -179,11 +188,12 @@ def verify_models(
 ) -> dict[str, Any]:
     """Score each model's day-1 and day-3 high/low forecasts for the past week."""
     models = [m for m in (models or MODELS) if m in MODELS]
-    today = today or date.today()
+    # The observation window only needs a date that stays the same all day.
+    fetch_day = today or _utc_now().date()
     with ThreadPoolExecutor(max_workers=2) as pool:
         runs_future = pool.submit(_fetch_previous_runs, latitude, longitude, models)
         observations_future = pool.submit(
-            _fetch_observations, latitude, longitude, today
+            _fetch_observations, latitude, longitude, fetch_day
         )
         try:
             runs = runs_future.result()
@@ -197,6 +207,11 @@ def verify_models(
             ) from exc
 
     hourly = runs.get("hourly") or {}
+    if today is None:
+        # Score only days that are over where the place is. The server runs on UTC,
+        # where a US evening is already the next day, so the unfinished local day
+        # was scored from part of its observations.
+        today = _place_today(int(runs.get("utc_offset_seconds") or 0))
     observed = observed_daily_extremes(
         features, int(runs.get("utc_offset_seconds") or 0)
     )

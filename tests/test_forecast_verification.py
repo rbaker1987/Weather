@@ -1,6 +1,6 @@
 """Tests for forecast verification against station observations."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
@@ -333,3 +333,64 @@ class TestForecastVerificationAPI:
         response = APIClient().get(self.URL, params)
 
         assert response.status_code == 400
+
+
+def test_place_today_uses_the_places_utc_offset():
+    # 01:00 UTC on Nov 19 is still the evening of Nov 18 in the central US.
+    now = datetime(2026, 11, 19, 1, tzinfo=timezone.utc)
+
+    assert fv._place_today(-6 * 3600, now) == date(2026, 11, 18)
+    assert fv._place_today(0, now) == date(2026, 11, 19)
+    assert fv._place_today(10 * 3600, now) == date(2026, 11, 19)
+    with patch.object(fv, "_utc_now", return_value=now):
+        assert fv._place_today(-6 * 3600) == date(2026, 11, 18)
+
+
+def _local_day_obs(day, hours, offset_hours):
+    """Observations at local ``hours`` on ``day``: 20 C at 15:00, 10 C at 05:00."""
+    midnight = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+    midnight -= timedelta(hours=offset_hours)
+    return [
+        {
+            "properties": {
+                "timestamp": (midnight + timedelta(hours=hour)).isoformat(),
+                "temperature": {"value": 20 if hour == 15 else 10 if hour == 5 else 15},
+            }
+        }
+        for hour in hours
+    ]
+
+
+def test_verify_models_leaves_out_the_unfinished_local_day():
+    """At 7 PM in the central US (01:00 UTC the next day), today is not over."""
+    offset_hours = -6
+    done = [TODAY - timedelta(days=2), TODAY - timedelta(days=1)]
+    features = []
+    for day in done:
+        features += _local_day_obs(day, range(24), offset_hours)
+    features += _local_day_obs(TODAY, range(19), offset_hours)  # midnight to 6 PM
+    hourly = {}
+    for lead in fv.LEAD_DAYS:
+        part = _hourly(
+            "gfs_seamless", lead, dict.fromkeys([*done, TODAY], (70.0, 50.0))
+        )
+        hourly.setdefault("time", part["time"])
+        hourly.update({k: v for k, v in part.items() if k != "time"})
+    runs = {"hourly": hourly, "utc_offset_seconds": offset_hours * 3600}
+    now = datetime.combine(TODAY + timedelta(days=1), datetime.min.time(), timezone.utc)
+
+    with (
+        patch.object(fv, "_utc_now", return_value=now + timedelta(hours=1)),
+        patch.object(fv, "_fetch_previous_runs", return_value=runs),
+        patch.object(
+            fv, "_fetch_observations", return_value=({"id": "K", "name": "K"}, features)
+        ) as observations,
+    ):
+        result = fv.verify_models(32.3, -95.3, ["GFS"])
+
+    # The observation window is still anchored on the UTC date.
+    assert observations.call_args.args == (32.3, -95.3, TODAY + timedelta(days=1))
+    scores = result["models"][0]["scores"]
+    assert scores["1"]["days"] == 2
+    assert scores["3"]["days"] == 2
+    assert scores["1"]["high_bias"] == 2.0
