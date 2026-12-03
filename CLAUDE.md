@@ -49,6 +49,25 @@ cd weather_app && python manage.py runserver 8000
 - After opening a PR, watch CI and fix failures. The PR template checklist is in `.github/pull_request_template.md`.
 - After a PR merges: checkout `master`, `git pull origin master`, delete the local branch (squash merges need `git branch -D` after confirming the PR state), `git fetch --prune`, confirm a clean status.
 
+## Agents
+
+Use an agent whenever one fits. This repo's own agents in `.claude/agents` come first here; shared agents from the private `rbaker1987/claude-agents` repo fill the gaps. The shared ones aren't installed on the PC yet, so until they are, only this repo's agents are available. A repo agent with the same name as a shared one replaces it; none share a name today. Agents can't call other agents, so the main session runs each chain in order.
+
+| Work                                                        | Agent                                                                                          |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Tests for new or uncovered code                             | test-writer (repo)                                                                             |
+| Before committing or opening a PR                           | ci-gatekeeper (repo); its PASS stands in for the shared pre-pr-checker                         |
+| Before every push                                           | secrets-guard (shared)                                                                         |
+| Commit messages and the PR description                      | pr-prep (repo)                                                                                 |
+| Branches, pushes, draft PRs, conflicts, merges              | git-shipper (shared), given ci-gatekeeper and secrets-guard results; merges only on Ralph's go |
+| CHANGELOG.md entry inside each PR, before it's marked ready | changelog-writer (shared)                                                                      |
+| Review before merge                                         | climate-reviewer (repo) for climate files; code-reviewer (shared) for everything else          |
+| After a merge                                               | deploy-checker (repo)                                                                          |
+| Stateless redesign slices                                   | stateless-migrator (repo)                                                                      |
+| Where or how model data flows                               | model-data-explorer (repo)                                                                     |
+
+Every PR adds its own entry under `## Unreleased` in `CHANGELOG.md` before it's marked ready, not after the merge.
+
 ## Layout
 
 - `weather_app/weather/`: `views/` package (`pages.py` home and regional reports, `place.py` place page and panels, `models.py` models page, meteogram and the old `/models/<name>/` redirect), `meteogram.py` (one model run at a place, for `/api/meteogram/`), `place_service.py`, `regional_pages.py` (East Texas / NM Mountains reports, read on demand from the ralphs-weather-pages repo's `data/today.json`), `climate_data.py`, `climate_analysis.py`.
