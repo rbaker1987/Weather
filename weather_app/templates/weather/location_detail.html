@@ -1016,7 +1016,8 @@
           if (resp && resp.sun_events) {
               window.locationSunEvents = resp.sun_events;
               // Use today's date for display if available
-              const todayKey = new Date().toISOString().split('T')[0];
+              // The place's own date, like the sun_events keys (not the UTC date).
+              const todayKey = getDateKey(new Date());
               const todayEvents = window.locationSunEvents[todayKey];
               if (resp && resp.timezone) {
                   window.locationTimezone = resp.timezone;
