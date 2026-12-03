@@ -180,11 +180,11 @@ def _download_index(index_key: str) -> IndexSeries:
     daily_url = DAILY_INDEX_URLS.get(index_key)
     if daily_url:
         try:
-            values = parse_daily(_get(daily_url, timeout=60).text)
+            daily = parse_daily(_get(daily_url, timeout=60).text)
             if index_key in STANDARDIZED_INDICES:
-                values = standardize(values)
-            if values:
-                return IndexSeries(index_key, "daily", daily_url, values)
+                daily = standardize(daily)
+            if daily:
+                return IndexSeries(index_key, "daily", daily_url, daily)
         except ClimateDataError:
             if index_key not in MONTHLY_INDEX_URLS:
                 raise
@@ -201,7 +201,7 @@ def _download_index(index_key: str) -> IndexSeries:
 def fetch_index_series(index_key: str) -> IndexSeries:
     """Return one index series, cached for a few hours."""
     cache_key = f"climate-index:{index_key}"
-    series = cache.get(cache_key)
+    series: IndexSeries | None = cache.get(cache_key)
     if series is None:
         series = _download_index(index_key)
         cache.set(cache_key, series, INDEX_CACHE_SECONDS)
@@ -216,7 +216,7 @@ def fetch_index_series_many(
     series: dict[str, IndexSeries] = {}
     errors: dict[str, str] = {}
 
-    def load(key):
+    def load(key: str) -> tuple[str, IndexSeries | None, str | None]:
         try:
             return key, fetch_index_series(key), None
         except ClimateDataError as exc:
@@ -242,7 +242,7 @@ def latest_index_values(
     for key in INDEX_KEYS:
         item = series.get(key)
         found = item.latest(on_or_before) if item else None
-        if found is None:
+        if item is None or found is None:
             continue
         latest.append(
             {
@@ -274,7 +274,7 @@ def fetch_weather_window(
         f"climate-weather:{latitude:.2f}:{longitude:.2f}:{month}-{day}:"
         f"{first_year}-{last_year}:{half_window}"
     )
-    cached = cache.get(cache_key)
+    cached: dict[date, WeatherDay] | None = cache.get(cache_key)
     if cached is not None:
         return cached
 

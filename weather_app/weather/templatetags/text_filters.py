@@ -4,7 +4,7 @@ register = template.Library()
 
 
 @register.filter
-def truncate_smart(text, max_length=120):
+def truncate_smart(text: str | None, max_length: int = 120) -> str | None:
     """Truncate text to max_length, trying to break at sentence boundaries or word boundaries."""
     if not text or len(text) <= max_length:
         return text

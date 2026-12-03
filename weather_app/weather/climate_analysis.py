@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from math import atanh, erf, sqrt, tanh
+from random import Random
 from statistics import fmean, pstdev
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -140,7 +141,7 @@ def correlation_significance(
     value: float | None, sample_count: int
 ) -> dict[str, float | None]:
     """Two-sided p-value and 95% CI for r via the Fisher z transform."""
-    empty = {"p_value": None, "ci_low": None, "ci_high": None}
+    empty: dict[str, float | None] = {"p_value": None, "ci_low": None, "ci_high": None}
     if value is None or sample_count < 4:
         return empty
     clipped = max(-0.999999, min(0.999999, value))
@@ -250,7 +251,7 @@ def rank_analog_years(
     if len(years) < MIN_ANALOG_YEARS:
         return None
 
-    ranked = []
+    ranked: list[dict[str, Any]] = []
     for year in years:
         squared = [
             ((by_index[key][year] - current[key]) / spread[key]) ** 2 for key in used
@@ -268,3 +269,176 @@ def rank_analog_years(
         "year_count": len(years),
         "years": ranked[:top],
     }
+
+
+# Phase split at +/-0.5. Daily indices are first standardized across the years shown (their
+# raw units differ: CPC's CDAS NAO/AO/PNA, per-month z-scores for EPO/WPO, and a 7-day mean
+# narrows the spread); ENSO's ONI keeps its own units, deg C. One ONI value of +/-0.5 marks a
+# warm or cool state, not an official El Nino / La Nina episode (NOAA needs five seasons).
+PHASE_THRESHOLD = 0.5
+RAW_UNIT_INDICES = {"oni": "degC"}
+# A phase composite averages only the years in that phase, so it needs a floor too.
+MIN_PHASE_YEARS = 10
+# A daily index averaged over fewer days than this is not a weekly value.
+MIN_WINDOW_DAYS = 6
+PHASES = ("negative", "neutral", "positive")
+PERMUTATIONS = 1000
+# Fewer years than this in a phase (or outside it) gives no meaningful permutation test.
+MIN_TEST_YEARS = 3
+
+
+def index_phase(value: float, threshold: float = PHASE_THRESHOLD) -> str:
+    """``positive`` at or above +threshold, ``negative`` at or below -threshold."""
+    if value >= threshold:
+        return "positive"
+    if value <= -threshold:
+        return "negative"
+    return "neutral"
+
+
+def _standardized(values: list[tuple[int, float]]) -> list[tuple[int, float]] | None:
+    if len(values) < MIN_TEST_YEARS:
+        return None
+    raw = [value for _, value in values]
+    spread = pstdev(raw)
+    if spread == 0:
+        return None
+    center = fmean(raw)
+    return [(year, (value - center) / spread) for year, value in values]
+
+
+def permutation_p_value(
+    inside: list[float], outside: list[float], seed: int = 0
+) -> float | None:
+    """Two-sided p-value that ``inside`` differs in mean from ``outside`` by chance.
+
+    Shuffles the pooled values ``PERMUTATIONS`` times with a fixed seed (so a request
+    always gives the same answer) and counts shuffles at least as extreme as observed.
+    """
+    if len(inside) < MIN_TEST_YEARS or len(outside) < MIN_TEST_YEARS:
+        return None
+    pooled = inside + outside
+    total, size, rest = sum(pooled), len(inside), len(outside)
+    observed = abs(fmean(inside) - fmean(outside))
+    rng = Random(seed)
+    extreme = 0
+    for _ in range(PERMUTATIONS):
+        picked = sum(rng.sample(pooled, size))
+        if abs(picked / size - (total - picked) / rest) >= observed - 1e-12:
+            extreme += 1
+    return (extreme + 1) / (PERMUTATIONS + 1)
+
+
+def phase_composites(
+    window_means: Iterable[dict[str, Any]],
+    weather_by_year: dict[int, dict[str, Any]],
+    fields: Iterable[str],
+    threshold: float = PHASE_THRESHOLD,
+) -> list[dict[str, Any]]:
+    """Average weather in the years of each index phase, as anomalies from all years.
+
+    ``window_means`` are the per-year index values (``index``, ``date``, ``value``,
+    ``cadence``, optional ``days_averaged``) and ``weather_by_year`` the matching weekly
+    weather. Daily indices are standardized across their years before the split (see
+    ``RAW_UNIT_INDICES`` for the exception). For each field only years with both an index
+    value and that field are used, so a phase's anomaly is measured against the same
+    years' overall mean. Per field, each phase reports ``count``, ``mean``, ``anomaly``,
+    ``p_value`` (phase years against the other years) and ``warnings`` (``few_years``
+    under ``MIN_PHASE_YEARS``); an empty phase has no mean.
+    """
+    fields = tuple(fields)
+    by_index: dict[str, list[tuple[int, float]]] = {}
+    cadence: dict[str, str] = {}
+    for item in window_means:
+        if item.get("value") is None:
+            continue
+        item_cadence = item.get("cadence", "unknown")
+        if (
+            item_cadence == "daily"
+            and item.get("days_averaged", MIN_WINDOW_DAYS) < MIN_WINDOW_DAYS
+        ):
+            continue
+        year = int(str(item["date"])[:4])
+        by_index.setdefault(item["index"], []).append((year, float(item["value"])))
+        cadence[item["index"]] = item_cadence
+
+    composites = []
+    for key in sorted(by_index):
+        scale = RAW_UNIT_INDICES.get(key, "standardized")
+        values = (
+            by_index[key] if scale != "standardized" else _standardized(by_index[key])
+        )
+        if values is None:
+            continue
+        phase_of = {year: index_phase(value, threshold) for year, value in values}
+        all_years: dict[str, float | None] = {}
+        phases: dict[str, dict[str, Any]] = {
+            phase: {
+                "years": sorted(
+                    y
+                    for y, p in phase_of.items()
+                    if p == phase and y in weather_by_year
+                ),
+                "count": {},
+                "mean": {},
+                "anomaly": {},
+                "p_value": {},
+                "warnings": {},
+            }
+            for phase in PHASES
+        }
+        for position, field in enumerate(fields):
+            pairs = [
+                (phase_of[year], weather_by_year[year][field])
+                for year in phase_of
+                if year in weather_by_year
+                and weather_by_year[year].get(field) is not None
+            ]
+            overall = fmean(weather for _, weather in pairs) if pairs else None
+            all_years[field] = overall
+            for number, phase in enumerate(PHASES):
+                inside = [w for p, w in pairs if p == phase]
+                outside = [w for p, w in pairs if p != phase]
+                mean = fmean(inside) if inside else None
+                entry = phases[phase]
+                entry["count"][field] = len(inside)
+                entry["mean"][field] = mean
+                entry["anomaly"][field] = calculate_anomaly(mean, overall)
+                entry["p_value"][field] = permutation_p_value(
+                    inside, outside, seed=position * len(PHASES) + number
+                )
+                entry["warnings"][field] = (
+                    ["few_years"] if len(inside) < MIN_PHASE_YEARS else []
+                )
+        composites.append(
+            {
+                "index": key,
+                "cadence": cadence[key],
+                "scale": scale,
+                "threshold": threshold,
+                "all_years": all_years,
+                "phases": phases,
+            }
+        )
+    return composites
+
+
+def composite_tests(composites: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every phase/field p-value as a flat list, for ``multiple_testing_summary``."""
+    return [
+        {"p_value": p_value}
+        for composite in composites
+        for phase in composite["phases"].values()
+        for p_value in phase["p_value"].values()
+    ]
+
+
+def composite_caveat(summary: dict[str, float | int]) -> str | None:
+    """The chance caveat for the phase composites, kept apart from the correlations'."""
+    if not summary["tests"]:
+        return None
+    return (
+        f"Index phase composites: {summary['significant']} of {summary['tests']} phase "
+        f"averages differ from the other years at p < {SIGNIFICANCE_LEVEL} (permutation "
+        f"test); about {summary['expected_by_chance']:g} would by chance alone."
+    )
