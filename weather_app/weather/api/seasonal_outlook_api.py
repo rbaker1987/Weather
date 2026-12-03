@@ -2,7 +2,9 @@
 
 import logging
 from datetime import date
+from typing import Any
 
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
@@ -25,7 +27,7 @@ class SeasonalOutlookAPIView(APIView):
     permission_classes = []  # Public endpoint
     throttle_classes = [SeasonalOutlookThrottle]
 
-    def get(self, request, *args, **kwargs):
+    def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         try:
             latitude, longitude = validate_coordinates(
                 request.query_params.get("lat"), request.query_params.get("lon")

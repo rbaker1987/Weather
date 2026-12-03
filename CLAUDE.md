@@ -11,7 +11,7 @@ Production is a Render **free** web service with **no permanent database** (free
 - Celery/Redis are removed; data is fetched on demand and the cache is process-local memory.
 - The custom forecast builder is removed.
 - Places are carried in the URL: `/weather/<lat>,<lon>/?name=` (`PlaceView`, `place_service.py`, no DB rows); `/api/geocode/?q=` powers the search box. Climate analysis (`/api/climate-analysis/?lat=&lon=&month=&day=`) and normals (`/api/climate-normals/?lat=&lon=`) also take coordinates. The `Location` table and every forecast/alert model, serializer, viewset, signal, Celery task and importer are gone.
-- Remaining planned work lives in `docs/ROADMAP.md` (shared fetch cache, parallel upstream calls, model spread view, `views.py` split).
+- Remaining planned work lives in `docs/ROADMAP.md`.
 
 ## Commands
 
@@ -29,11 +29,12 @@ npm run lint:js                       # JS in weather_app/static/weather/js
 bash scripts/lint_all.sh
 # Django checks CI runs
 cd weather_app && python manage.py check --deploy && python manage.py makemigrations --check --dry-run
-# Dev server (VS Code task "Django Runserver"), port 8000
+# Dev server (VS Code task "Django Runserver"), port 8000. manage.py verifies TLS with the OS certificates
+# when truststore (a dev dependency) is installed, so live upstream calls work on Windows; WEATHER_TRUSTSTORE=0 skips it.
 cd weather_app && python manage.py runserver 8000
 ```
 
-`make test` runs `manage.py test`, which is not what CI uses; prefer pytest. mypy (`mypy weather_app/weather --ignore-missing-imports`) is in CI lint but was failing locally on numpy stubs under Python 3.10; the project now targets Python 3.14 (CI, mypy, `.python-version` for Render).
+`make test` runs `manage.py test`, which is not what CI uses; prefer pytest. mypy (`mypy weather_app/weather --ignore-missing-imports`, strict settings in `pyproject.toml`) is a CI gate: annotate every new function. The project targets Python 3.14 (CI, mypy, `.python-version` for Render).
 
 ## CI gates (all must be green before merge)
 
@@ -69,7 +70,7 @@ Every PR adds its own entry under `## Unreleased` in `CHANGELOG.md` before it's 
 
 ## Layout
 
-- `weather_app/weather/`: `views.py` (home, models, place, meteogram and the old `/models/<name>/` redirect), `meteogram.py` (one model run at a place, for `/api/meteogram/`), `place_service.py`, `regional_pages.py` (East Texas / NM Mountains reports, read on demand from the ralphs-weather-pages repo's `data/today.json`), `climate_data.py`, `climate_analysis.py`.
+- `weather_app/weather/`: `views/` package (`pages.py` home and regional reports, `place.py` place page and panels, `models.py` models page, meteogram and the old `/models/<name>/` redirect), `meteogram.py` (one model run at a place, for `/api/meteogram/`), `place_service.py`, `regional_pages.py` (East Texas / NM Mountains reports, read on demand from the ralphs-weather-pages repo's `data/today.json`), `climate_data.py`, `climate_analysis.py`.
 - `weather_app/weather/api/`: DRF views (climate analysis/indices/normals, geocode, hourly forecast, model comparison, summarize).
 - `weather_app/weather/core/`: config only. `weather_app/config/`: settings, urls, wsgi.
 - `tests/` at repo root (pytest-django, `config.settings`). Templates in `weather_app/templates/weather/`.

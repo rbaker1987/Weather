@@ -19,6 +19,8 @@ db.sqlite3-journal
 local_settings.py
 .env
 !.env.example
+# collectstatic output (render-build.sh rebuilds it on every deploy)
+weather_app/staticfiles/
 
 # Linting and formatting
 .ruff_cache/

@@ -344,7 +344,7 @@ def get_meteogram(
     run, latest = resolve_run(model, parse_run(run_value), now or datetime.now(UTC))
     lat, lon = round(lat, 4), round(lon, 4)
     key = f"meteogram:v1:{model.name}:{_iso(run)}:{lat}:{lon}"
-    cached = cache.get(key)
+    cached: dict[str, Any] | None = cache.get(key)
     if cached is not None:
         return cached
     result = shape(_fetch(model, run, latest, lat, lon), model, run, latest)
