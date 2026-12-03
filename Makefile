@@ -1,4 +1,7 @@
-.PHONY: help lint lint-fix format test clean install
+.PHONY: help lint lint-fix format test clean install pre-commit
+
+# Override on Windows: make test PYTHON=.venv/Scripts/python.exe
+PYTHON ?= python
 
 help:
 	@echo "Available commands:"
@@ -6,7 +9,7 @@ help:
 	@echo "  make lint        - Run all linters"
 	@echo "  make lint-fix    - Run linters and auto-fix issues"
 	@echo "  make format      - Format all code"
-	@echo "  make test        - Run tests"
+	@echo "  make test        - Run tests with the 90% coverage gate (same as CI)"
 	@echo "  make clean       - Clean cache files"
 	@echo "  make pre-commit  - Install pre-commit hooks"
 
@@ -33,8 +36,10 @@ format:
 	@echo "Formatting JavaScript/CSS..."
 	npm run format
 
+# Same command CI runs. `manage.py test` found no tests: they live in tests/ and use pytest.
 test:
-	cd weather_app && python manage.py test
+	PYTHONPATH=weather_app DJANGO_SETTINGS_MODULE=config.settings $(PYTHON) -m pytest tests/ -q \
+		--cov=weather --cov-fail-under=90
 
 clean:
 	find . -type d -name "__pycache__" -exec rm -rf {} +

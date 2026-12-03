@@ -86,7 +86,7 @@ def fetch_monthly_weather(
 ) -> dict[MonthKey, dict[str, float]]:
     """Monthly mean temperature (F) and total precipitation (in) since 1950, cached."""
     cache_key = f"seasonal-monthly:{latitude:.1f}:{longitude:.1f}"
-    cached = cache.get(cache_key)
+    cached: dict[MonthKey, dict[str, float]] | None = cache.get(cache_key)
     if cached is not None:
         return cached
 
@@ -145,7 +145,7 @@ def build_outlook(
         raise OutlookError("No published ENSO value is available yet")
     as_of, current = latest
 
-    candidates = []
+    candidates: list[dict[str, Any]] = []
     for year in range(FIRST_YEAR, as_of.year):
         value = oni.values.get((year, as_of.month))
         outcome = _outcome(monthly, year, as_of.month) if value is not None else None

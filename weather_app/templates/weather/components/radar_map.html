@@ -1,6 +1,7 @@
 {# Reusable animated radar map component #}
 {# Required params: map_id, lat, lon, location_name #}
-{# Optional params: height (default: 600px), zoom (default: 8), show_marker (default: true) #}
+{# Optional params: height (default: 600px), zoom (default: 8), show_marker (default: true), #}
+{# alerts_url (GeoJSON of active NWS alerts, drawn as a toggleable layer) #}
 
 {% with height=height|default:"600px" zoom=zoom|default:8 show_marker=show_marker|default:True no_wrapper=no_wrapper|default:False hide_header=hide_header|default:False %}
 {% if not no_wrapper %}
@@ -39,6 +40,7 @@
     const zoom = {{ zoom }};
     const showMarker = {{ show_marker|lower }};
     const locationName = '{{ location_name|escapejs }}';
+    const alertsUrl = '{{ alerts_url|default:""|escapejs }}';
 
     // Wait for Leaflet to be available
     function initRadar() {
@@ -188,7 +190,57 @@
             "Street Map": streetMap,
             "Satellite": satelliteMap
         };
-        L.control.layers(baseMaps, null, {position: 'topright'}).addTo(map);
+        const layerControl = L.control.layers(baseMaps, {"Radar": radarLayer}, {position: 'topright'}).addTo(map);
+
+        if (alertsUrl) {
+            addAlertShapes(map, layerControl);
+        }
+    }
+
+    // NWS alert severity -> outline color (matches the alerts panel's red/amber/blue).
+    const SEVERITY_COLORS = {extreme: '#842029', severe: '#dc3545', moderate: '#fd7e14', minor: '#0d6efd'};
+
+    function alertPopup(props) {
+        const box = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = props.event || 'Weather alert';
+        box.appendChild(title);
+        if (props.headline) {
+            const line = document.createElement('div');
+            line.className = 'small mt-1';
+            line.textContent = props.headline;
+            box.appendChild(line);
+        }
+        if (props.expires) {
+            const until = document.createElement('div');
+            until.className = 'small text-muted mt-1';
+            until.textContent = 'Until ' + new Date(props.expires).toLocaleString(undefined, {
+                weekday: 'short', hour: 'numeric', minute: '2-digit'
+            });
+            box.appendChild(until);
+        }
+        return box;
+    }
+
+    function addAlertShapes(map, layerControl) {
+        fetch(alertsUrl, {headers: {Accept: 'application/json'}})
+            .then(response => response.ok ? response.json() : null)
+            .then(payload => {
+                const shapes = payload && payload.data;
+                if (!shapes || !shapes.features || !shapes.features.length) {
+                    return;
+                }
+                const layer = L.geoJSON(shapes, {
+                    style: feature => {
+                        const color = SEVERITY_COLORS[feature.properties.severity] || '#6c757d';
+                        return {color: color, weight: 2, fillColor: color, fillOpacity: 0.12};
+                    },
+                    onEachFeature: (feature, shape) => shape.bindPopup(alertPopup(feature.properties)),
+                }).addTo(map);
+                layer.bringToFront();
+                layerControl.addOverlay(layer, 'Weather alerts');
+            })
+            .catch(error => console.warn('Alert shapes unavailable:', error));
     }
 
     // Initialize when DOM is ready
