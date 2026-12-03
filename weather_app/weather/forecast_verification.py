@@ -142,7 +142,9 @@ def _nearest_station(latitude: float, longitude: float) -> dict[str, str]:
     raise VerificationError("No observation stations near this place")
 
 
-def _fetch_observations(latitude: float, longitude: float, today: date):
+def _fetch_observations(
+    latitude: float, longitude: float, today: date
+) -> tuple[dict[str, str], list[dict[str, Any]]]:
     station = _nearest_station(latitude, longitude)
     # Anchor on midnight UTC so the URL (and cache key) is stable for a whole day.
     start = datetime.combine(
@@ -156,9 +158,11 @@ def _fetch_observations(latitude: float, longitude: float, today: date):
     return station, payload.get("features", [])
 
 
-def _fetch_previous_runs(latitude: float, longitude: float, models: list[str]):
+def _fetch_previous_runs(
+    latitude: float, longitude: float, models: list[str]
+) -> dict[str, Any]:
     variables = ",".join(f"temperature_2m_previous_day{lead}" for lead in LEAD_DAYS)
-    return get_json(
+    data: dict[str, Any] = get_json(
         PREVIOUS_RUNS_URL,
         params={
             "latitude": latitude,
@@ -173,6 +177,7 @@ def _fetch_previous_runs(latitude: float, longitude: float, models: list[str]):
         timeout=20,
         ttl=FORECAST_CACHE_SECONDS,
     )
+    return data
 
 
 def verify_models(
@@ -210,9 +215,9 @@ def verify_models(
     observed = observed_daily_extremes(
         features, int(runs.get("utc_offset_seconds") or 0)
     )
-    scored = []
+    scored: list[dict[str, Any]] = []
     for name in models:
-        scores = {}
+        scores: dict[str, Any] = {}
         for lead in LEAD_DAYS:
             forecast = forecast_daily_extremes(hourly, MODELS[name], lead)
             result = score_forecasts(forecast, observed, today)

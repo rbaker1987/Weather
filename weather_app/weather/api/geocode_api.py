@@ -2,9 +2,11 @@
 
 import logging
 import re
+from typing import Any
 from urllib.parse import quote
 
 from django.urls import reverse
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
@@ -26,7 +28,7 @@ class GeocodeThrottle(AnonRateThrottle):
     rate = "60/minute"
 
 
-def _parse_coordinates(query):
+def _parse_coordinates(query: str) -> list[str] | None:
     """Return the two numbers in "lat, lon" / "lat lon" text, or None."""
     parts = [part for part in re.split(r"[,\s]+", query) if part]
     if len(parts) == 2 and all(_NUMBER.fullmatch(part) for part in parts):
@@ -34,7 +36,7 @@ def _parse_coordinates(query):
     return None
 
 
-def place_url(latitude, longitude, name=None):
+def place_url(latitude: float, longitude: float, name: str | None = None) -> str:
     """Build the stateless place URL for coordinates and an optional label."""
     path = reverse(
         "weather:place", kwargs={"coords": f"{latitude:.4f},{longitude:.4f}"}
@@ -42,7 +44,7 @@ def place_url(latitude, longitude, name=None):
     return f"{path}?name={quote(name)}" if name else path
 
 
-def _result(latitude, longitude, label):
+def _result(latitude: float, longitude: float, label: str) -> dict[str, Any]:
     return {
         "label": label,
         "latitude": latitude,
@@ -51,7 +53,7 @@ def _result(latitude, longitude, label):
     }
 
 
-def _label(item):
+def _label(item: dict[str, Any]) -> str:
     parts = [item.get("name"), item.get("admin1"), item.get("country_code")]
     return ", ".join(part for part in parts if part)
 
@@ -62,7 +64,7 @@ class GeocodeAPIView(APIView):
     permission_classes = []
     throttle_classes = [GeocodeThrottle]
 
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         query = (request.query_params.get("q") or "").strip()
         if not query:
             return Response({"error": "q parameter is required"}, status=400)

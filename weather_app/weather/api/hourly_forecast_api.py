@@ -1,5 +1,6 @@
 import contextlib
 import logging
+from datetime import date as date_type
 from datetime import datetime
 from datetime import timezone as dt_timezone
 
@@ -9,6 +10,7 @@ from astral import LocationInfo
 from astral.sun import sun
 from django.utils.dateparse import parse_date
 from rest_framework import status
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from timezonefinder import TimezoneFinder
@@ -17,12 +19,26 @@ from ..upstream import get_json
 from ..utils.apparent_temperature import calculate_apparent_temperature
 
 # Simple in-memory cache for timezone lookups keyed by rounded lat/lon
-_TZ_CACHE = {}
+_TZ_CACHE: dict[tuple[float, float], str] = {}
 
 GRID_CACHE_SECONDS = 24 * 60 * 60
 HOURLY_CACHE_SECONDS = 10 * 60
 
 logger = logging.getLogger("weather")
+
+
+def _timezone_name(lat: float, lon: float) -> str:
+    """IANA time zone name for a point (cached), or "UTC" when it is unknown."""
+    key = (round(lat, 2), round(lon, 2))
+    tz_name = _TZ_CACHE.get(key)
+    if tz_name:
+        return tz_name
+    try:
+        tz_name = TimezoneFinder().timezone_at(lat=lat, lng=lon) or "UTC"
+    except Exception:
+        return "UTC"
+    _TZ_CACHE[key] = tz_name
+    return tz_name
 
 
 class HourlyForecastForLocationAPIView(APIView):
@@ -34,7 +50,7 @@ class HourlyForecastForLocationAPIView(APIView):
       - hours: int (optional, default 6)
     """
 
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         lat = request.GET.get("lat")
         lon = request.GET.get("lon")
         date_str = request.GET.get("date")
@@ -50,16 +66,7 @@ class HourlyForecastForLocationAPIView(APIView):
             lat_f = float(lat)
             lon_f = float(lon)
 
-            # Determine timezone for provided lat/lon
-            try:
-                key = (round(lat_f, 2), round(lon_f, 2))
-                tz_name = _TZ_CACHE.get(key)
-                if not tz_name:
-                    tf = TimezoneFinder()
-                    tz_name = tf.timezone_at(lat=lat_f, lng=lon_f) or "UTC"
-                    _TZ_CACHE[key] = tz_name
-            except Exception:
-                tz_name = "UTC"
+            tz_name = _timezone_name(lat_f, lon_f)
 
             # Fetch NWS hourly forecast
             headers = {"User-Agent": "(Weather App, contact@example.com)"}
@@ -196,8 +203,8 @@ class HourlyForecastForLocationAPIView(APIView):
                             and wind_speed is not None
                         ):
                             apparent_temp = calculate_apparent_temperature(
-                                temperature_f=temp,
-                                humidity=humidity,
+                                temp_f=temp,
+                                humidity_pct=humidity,
                                 wind_speed_mph=wind_speed,
                             )
                     except Exception as e:
@@ -251,7 +258,7 @@ class HourlyForecastForLocationAPIView(APIView):
                 {"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-    def _get_weather_icon(self, conditions, is_daytime=True):
+    def _get_weather_icon(self, conditions: str, is_daytime: bool = True) -> str:
         """Return Font Awesome icon name for weather condition."""
         c = conditions.lower()
         if "storm" in c or "thunder" in c or "t-storm" in c:
@@ -274,7 +281,9 @@ class HourlyForecastForLocationAPIView(APIView):
             return "cloud"
         return "cloud-sun" if is_daytime else "cloud-moon"
 
-    def _compute_sunrise_sunset(self, date, lat, lon):
+    def _compute_sunrise_sunset(
+        self, date: date_type, lat: float, lon: float
+    ) -> tuple[datetime, datetime]:
         """Calculate sunrise and sunset times using Astral library for accuracy.
 
         Returns UTC datetime objects for sunrise and sunset.
@@ -283,11 +292,14 @@ class HourlyForecastForLocationAPIView(APIView):
             # Create location info (name doesn't matter for calculation)
             location = LocationInfo(latitude=lat, longitude=lon)
 
-            # Get sun times for the date in UTC
-            s = sun(location.observer, date=date, tzinfo=dt_timezone.utc)
+            # Ask for the events of the place's own calendar day, then return them in
+            # UTC. Asking for the UTC day pairs the morning's sunrise with the previous
+            # evening's sunset wherever sunset falls after 00:00 UTC (the western US
+            # all year, the rest of the US in summer), so every hour read as night.
+            s = sun(location.observer, date=date, tzinfo=_timezone_name(lat, lon))
 
-            sunrise_dt = s["sunrise"]
-            sunset_dt = s["sunset"]
+            sunrise_dt = s["sunrise"].astimezone(dt_timezone.utc)
+            sunset_dt = s["sunset"].astimezone(dt_timezone.utc)
 
             return sunrise_dt, sunset_dt
 

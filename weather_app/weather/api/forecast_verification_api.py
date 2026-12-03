@@ -2,6 +2,7 @@
 
 import logging
 
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -16,7 +17,7 @@ class ForecastVerificationAPIView(APIView):
 
     permission_classes = []  # Public endpoint
 
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         try:
             lat, lon = validate_coordinates(
                 request.query_params.get("latitude"),

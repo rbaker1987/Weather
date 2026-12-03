@@ -7,9 +7,11 @@ the place entirely in the request URL.
 
 import logging
 import re
-from datetime import datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, tzinfo
 from itertools import groupby
 from types import SimpleNamespace
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import requests
@@ -28,13 +30,17 @@ TTL_GRID = 24 * 60 * 60
 TTL_FORECAST = 10 * 60
 TTL_OBSERVATION = 5 * 60
 TTL_ALERTS = 2 * 60
+# Alerts without their own polygon cover whole NWS zones; zone outlines rarely change.
+TTL_ZONE = 24 * 60 * 60
+MAX_ALERT_ZONES = 12
+NWS_ZONE_PREFIX = "https://api.weather.gov/zones/"
 # The NWS MRMS radar layer covers the contiguous US: (south, north, west, east).
 RADAR_BOUNDS = (20.0, 55.0, -130.0, -60.0)
 _COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-_timezone_finder = None
+_timezone_finder: TimezoneFinder | None = None
 
 
-def validate_coordinates(lat, lon):
+def validate_coordinates(lat: Any, lon: Any) -> tuple[float, float]:
     """Return (latitude, longitude) floats, or raise ValueError if invalid."""
     try:
         latitude = float(lat)
@@ -46,13 +52,13 @@ def validate_coordinates(lat, lon):
     return latitude, longitude
 
 
-def in_radar_coverage(latitude, longitude):
+def in_radar_coverage(latitude: float, longitude: float) -> bool:
     """True when the NWS MRMS radar layer has data for this point."""
     south, north, west, east = RADAR_BOUNDS
     return south <= latitude <= north and west <= longitude <= east
 
 
-def parse_wind_speed(wind_speed_str):
+def parse_wind_speed(wind_speed_str: str | None) -> int:
     """Extract a numeric wind speed from text like '10 to 15 mph' or '10 mph'."""
     numbers = re.findall(r"\d+", str(wind_speed_str or ""))
     if not numbers:
@@ -62,7 +68,7 @@ def parse_wind_speed(wind_speed_str):
     return int(numbers[0])
 
 
-def _timezone_for(latitude, longitude):
+def _timezone_for(latitude: float, longitude: float) -> tzinfo:
     global _timezone_finder
     try:
         if _timezone_finder is None:
@@ -73,7 +79,9 @@ def _timezone_for(latitude, longitude):
         return timezone.get_current_timezone()
 
 
-def build_place(latitude, longitude, name=None):
+def build_place(
+    latitude: float, longitude: float, name: str | None = None
+) -> SimpleNamespace:
     """Create a template-compatible stand-in for a Location (no database row)."""
     label = name or f"{latitude:.2f}, {longitude:.2f}"
     place = SimpleNamespace(
@@ -101,15 +109,15 @@ def build_place(latitude, longitude, name=None):
     return place
 
 
-def _get_json(url, ttl=0):
+def _get_json(url: str, ttl: int = 0) -> Any:
     return get_json(url, headers=NWS_HEADERS, timeout=NWS_TIMEOUT, ttl=ttl)
 
 
-def _celsius_to_fahrenheit(value):
+def _celsius_to_fahrenheit(value: float) -> int:
     return int(value * 9 / 5 + 32)
 
 
-def _apply_observation(place, props):
+def _apply_observation(place: SimpleNamespace, props: dict[str, Any]) -> None:
     """Copy a latest-observation payload onto the place's current_* fields."""
     temp_c = (props.get("temperature") or {}).get("value")
     place.current_temp = _celsius_to_fahrenheit(temp_c) if temp_c is not None else None
@@ -142,7 +150,9 @@ def _apply_observation(place, props):
     )
 
 
-def _fetch_current_conditions(place, properties):
+def _fetch_current_conditions(
+    place: SimpleNamespace, properties: dict[str, Any]
+) -> None:
     stations_url = properties.get("observationStations")
     if not stations_url:
         return
@@ -159,15 +169,15 @@ def _fetch_current_conditions(place, properties):
     _apply_observation(place, observation.get("properties", {}))
 
 
-def _parse_iso(value):
+def _parse_iso(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def _daily_periods(forecast_url, tz):
+def _daily_periods(forecast_url: str, tz: tzinfo) -> list[SimpleNamespace]:
     periods = (
         _get_json(forecast_url, TTL_FORECAST).get("properties", {}).get("periods", [])
     )
-    daily = []
+    daily: list[SimpleNamespace] = []
     for period in periods[:MAX_DAILY_PERIODS]:
         start = _parse_iso(period["startTime"]).astimezone(tz)
         end = _parse_iso(period["endTime"]).astimezone(tz)
@@ -197,13 +207,13 @@ def _daily_periods(forecast_url, tz):
     return daily
 
 
-def _group_by_day(daily):
+def _group_by_day(daily: list[SimpleNamespace]) -> list[dict[str, Any]]:
     grouped = []
-    for date, periods in groupby(daily, key=lambda f: f.forecast_date):
-        periods = list(periods)
+    for day, group in groupby(daily, key=lambda f: f.forecast_date):
+        periods = list(group)
         grouped.append(
             {
-                "date": date,
+                "date": day,
                 "day": next((p for p in periods if p.is_daytime), None),
                 "night": next((p for p in periods if not p.is_daytime), None),
             }
@@ -211,11 +221,14 @@ def _group_by_day(daily):
     return grouped
 
 
-def _fetch_alerts(latitude, longitude):
-    features = _get_json(
-        f"https://api.weather.gov/alerts/active?point={latitude},{longitude}",
-        TTL_ALERTS,
-    ).get("features", [])
+def _alerts_url(latitude: float, longitude: float) -> str:
+    return f"https://api.weather.gov/alerts/active?point={latitude},{longitude}"
+
+
+def _fetch_alerts(latitude: float, longitude: float) -> list[SimpleNamespace]:
+    features = _get_json(_alerts_url(latitude, longitude), TTL_ALERTS).get(
+        "features", []
+    )
     alerts = []
     for feature in features:
         props = feature.get("properties", {})
@@ -234,18 +247,76 @@ def _fetch_alerts(latitude, longitude):
     return alerts
 
 
-def grid_properties(latitude, longitude):
+def _zone_geometry(url: str) -> dict[str, Any] | None:
+    """Outline of one NWS forecast zone, or None if it cannot be loaded."""
+    try:
+        geometry: dict[str, Any] | None = _get_json(url, TTL_ZONE).get("geometry")
+    except (requests.RequestException, ValueError) as exc:
+        logger.info("Alert zone %s unavailable: %s", url, exc)
+        return None
+    return geometry
+
+
+def fetch_alert_shapes(latitude: float, longitude: float) -> dict[str, Any]:
+    """Active alerts at a point as a GeoJSON FeatureCollection for the radar map.
+
+    Reads the same cached alerts response as the alerts panel. An alert with its own
+    polygon (warnings, mostly) uses it; one issued for whole zones (watches,
+    advisories) is drawn with the outlines of its affected zones, at most
+    ``MAX_ALERT_ZONES`` of them per request. Only NWS zone URLs are fetched.
+    """
+    features = _get_json(_alerts_url(latitude, longitude), TTL_ALERTS).get(
+        "features", []
+    )
+    shapes: list[dict[str, Any]] = []
+    wanted: list[tuple[dict[str, Any], str]] = []
+    skipped = 0
+    for feature in features:
+        props = feature.get("properties") or {}
+        info = {
+            "event": props.get("event", "Unknown"),
+            "headline": props.get("headline", ""),
+            "severity": (props.get("severity") or "unknown").lower(),
+            "expires": props.get("expires"),
+        }
+        if feature.get("geometry"):
+            shapes.append(
+                {"type": "Feature", "geometry": feature["geometry"], "properties": info}
+            )
+            continue
+        for zone in props.get("affectedZones") or []:
+            if not str(zone).startswith(NWS_ZONE_PREFIX):
+                continue
+            if len(wanted) >= MAX_ALERT_ZONES:
+                skipped += 1
+                continue
+            wanted.append((info, zone))
+    if wanted:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            outlines = list(pool.map(_zone_geometry, [zone for _, zone in wanted]))
+        for (info, _zone), geometry in zip(wanted, outlines, strict=True):
+            if geometry:
+                shapes.append(
+                    {"type": "Feature", "geometry": geometry, "properties": info}
+                )
+            else:
+                skipped += 1
+    return {"type": "FeatureCollection", "features": shapes, "skipped_zones": skipped}
+
+
+def grid_properties(latitude: float, longitude: float) -> dict[str, Any]:
     """NWS grid metadata for a point (cached; raises ``requests`` errors)."""
-    return _get_json(
+    data: dict[str, Any] = _get_json(
         f"https://api.weather.gov/points/{latitude},{longitude}", TTL_GRID
     ).get("properties", {})
+    return data
 
 
-def _iso(value):
+def _iso(value: date | None) -> str | None:
     return value.isoformat() if value else None
 
 
-def fetch_current_panel(latitude, longitude):
+def fetch_current_panel(latitude: float, longitude: float) -> dict[str, Any]:
     """Current conditions plus NWS grid info for one panel, as plain data."""
     properties = grid_properties(latitude, longitude)
     place = build_place(latitude, longitude)
@@ -265,7 +336,7 @@ def fetch_current_panel(latitude, longitude):
     }
 
 
-def _period_data(period):
+def _period_data(period: SimpleNamespace) -> dict[str, Any]:
     return {
         "start": _iso(period.period_start),
         "end": _iso(period.period_end),
@@ -280,7 +351,7 @@ def _period_data(period):
     }
 
 
-def fetch_forecast_panel(latitude, longitude):
+def fetch_forecast_panel(latitude: float, longitude: float) -> list[dict[str, Any]]:
     """Daily forecast for one panel: a list of {date, day, night} dicts."""
     forecast_url = grid_properties(latitude, longitude).get("forecast")
     if not forecast_url:
@@ -296,7 +367,7 @@ def fetch_forecast_panel(latitude, longitude):
     ]
 
 
-def fetch_alerts_panel(latitude, longitude):
+def fetch_alerts_panel(latitude: float, longitude: float) -> list[dict[str, Any]]:
     """Active NWS alerts for one panel, as plain data."""
     return [
         {
@@ -312,7 +383,7 @@ def fetch_alerts_panel(latitude, longitude):
     ]
 
 
-def is_unsupported_place(exc):
+def is_unsupported_place(exc: BaseException) -> bool:
     """True when the NWS answered 404, which means the point is outside its coverage."""
     return (
         isinstance(exc, requests.HTTPError)
@@ -324,7 +395,7 @@ def is_unsupported_place(exc):
 PANELS = ("alerts", "current", "forecast")
 
 
-def panel_context(panel, latitude, longitude):
+def panel_context(panel: str, latitude: float, longitude: float) -> dict[str, Any]:
     """Template context for one place-page panel (raises on upstream failure)."""
     if panel == "alerts":
         return {"active_alerts": _fetch_alerts(latitude, longitude)}

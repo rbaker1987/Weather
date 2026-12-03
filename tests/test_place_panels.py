@@ -104,8 +104,125 @@ def test_alerts_panel_serializes_alerts():
     assert alerts[1]["onset"] is None
 
 
+POLYGON = {
+    "type": "Polygon",
+    "coordinates": [[[-97, 35], [-96, 35], [-96, 36], [-97, 35]]],
+}
+ZONE = "https://api.weather.gov/zones/forecast/OKZ025"
+
+
+def _shape_alerts(*features):
+    return {"features": list(features)}
+
+
+def _alerts_get(alerts, zones=None):
+    """Answer the alerts request with ``alerts`` and zone requests from ``zones``."""
+
+    def get(url, **_kwargs):
+        if "/alerts/active" in url:
+            return _json_response(alerts)
+        if url in (zones or {}):
+            outcome = zones[url]
+            if isinstance(outcome, Exception):
+                raise outcome
+            return _json_response(outcome)
+        raise AssertionError(f"unexpected URL {url}")
+
+    return get
+
+
+class TestAlertShapes:
+    def test_alert_with_its_own_polygon_is_drawn_as_is(self):
+        alerts = _shape_alerts(
+            {
+                "geometry": POLYGON,
+                "properties": {
+                    "event": "Tornado Warning",
+                    "headline": "Take cover",
+                    "severity": "Extreme",
+                    "expires": "2026-12-02T20:00:00Z",
+                    "affectedZones": [ZONE],
+                },
+            }
+        )
+        with patch("requests.get", side_effect=_alerts_get(alerts)) as get:
+            shapes = place_service.fetch_alert_shapes(35.2, -97.4)
+
+        assert shapes["type"] == "FeatureCollection"
+        assert shapes["skipped_zones"] == 0
+        [feature] = shapes["features"]
+        assert feature["geometry"] == POLYGON
+        assert feature["properties"] == {
+            "event": "Tornado Warning",
+            "headline": "Take cover",
+            "severity": "extreme",
+            "expires": "2026-12-02T20:00:00Z",
+        }
+        # The polygon is enough: its zones are not fetched.
+        assert get.call_count == 1
+
+    def test_zone_alert_is_drawn_with_its_zone_outlines(self):
+        other = "https://api.weather.gov/zones/forecast/OKZ026"
+        alerts = _shape_alerts(
+            {
+                "geometry": None,
+                "properties": {
+                    "event": "Wind Advisory",
+                    "affectedZones": [ZONE, other],
+                },
+            }
+        )
+        zones = {ZONE: {"geometry": POLYGON}, other: requests.ConnectionError("down")}
+        with patch("requests.get", side_effect=_alerts_get(alerts, zones)):
+            shapes = place_service.fetch_alert_shapes(35.2, -97.4)
+
+        [feature] = shapes["features"]
+        assert feature["geometry"] == POLYGON
+        assert feature["properties"]["event"] == "Wind Advisory"
+        assert feature["properties"]["severity"] == "unknown"
+        assert shapes["skipped_zones"] == 1
+
+    def test_only_nws_zone_urls_are_fetched(self):
+        alerts = _shape_alerts(
+            {"properties": {"affectedZones": ["https://example.com/zones/X", ZONE]}}
+        )
+        zones = {ZONE: {"geometry": None}}
+        with patch("requests.get", side_effect=_alerts_get(alerts, zones)) as get:
+            shapes = place_service.fetch_alert_shapes(35.2, -97.4)
+
+        fetched = [call.args[0] for call in get.call_args_list]
+        assert "https://example.com/zones/X" not in fetched
+        # A zone without an outline is counted as skipped, not drawn.
+        assert shapes == {
+            "type": "FeatureCollection",
+            "features": [],
+            "skipped_zones": 1,
+        }
+
+    def test_zone_fetches_are_capped(self, monkeypatch):
+        monkeypatch.setattr(place_service, "MAX_ALERT_ZONES", 2)
+        zone_urls = [f"{ZONE}{n}" for n in range(5)]
+        alerts = _shape_alerts({"properties": {"affectedZones": zone_urls}})
+        zones = {url: {"geometry": POLYGON} for url in zone_urls}
+        with patch("requests.get", side_effect=_alerts_get(alerts, zones)):
+            shapes = place_service.fetch_alert_shapes(35.2, -97.4)
+
+        assert len(shapes["features"]) == 2
+        assert shapes["skipped_zones"] == 3
+
+    def test_no_active_alerts_gives_an_empty_collection(self):
+        with patch("requests.get", side_effect=_alerts_get({"features": []})):
+            shapes = place_service.fetch_alert_shapes(35.2, -97.4)
+
+        assert shapes == {
+            "type": "FeatureCollection",
+            "features": [],
+            "skipped_zones": 0,
+        }
+
+
 class TestPlacePanelAPI:
-    @pytest.mark.parametrize("panel", ["current", "forecast", "alerts"])
+    @pytest.mark.parametrize("panel", ["current", "forecast", "alerts", "alert-shapes"])
     def test_each_panel_returns_success(self, panel):
         with patch("requests.get", side_effect=_nws_get):
             response = APIClient().get(URL.format(panel), COORDS)

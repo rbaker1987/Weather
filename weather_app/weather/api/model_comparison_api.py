@@ -2,8 +2,10 @@
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 
 import requests
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -21,7 +23,7 @@ class ModelComparisonAPIView(APIView):
     permission_classes = []  # Public endpoint
 
     # Model configurations with their endpoints and parameters
-    MODEL_CONFIGS = {
+    MODEL_CONFIGS: dict[str, dict[str, Any]] = {
         "GFS": {
             "url": "https://api.open-meteo.com/v1/gfs",
             "max_days": 16,
@@ -188,16 +190,16 @@ class ModelComparisonAPIView(APIView):
                 )
             )
 
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         """Handle GET request for model comparison data."""
         # Get query parameters
-        lat = request.query_params.get("latitude")
-        lon = request.query_params.get("longitude")
+        lat_param = request.query_params.get("latitude")
+        lon_param = request.query_params.get("longitude")
         models_param = request.query_params.get("models", "")
-        forecast_days = request.query_params.get("forecast_days", "7")
+        days_param = request.query_params.get("forecast_days", "7")
 
         # Validate parameters
-        if not lat or not lon:
+        if not lat_param or not lon_param:
             return Response(
                 {
                     "status": "error",
@@ -212,9 +214,9 @@ class ModelComparisonAPIView(APIView):
             )
 
         try:
-            lat = float(lat)
-            lon = float(lon)
-            forecast_days = int(forecast_days)
+            lat = float(lat_param)
+            lon = float(lon_param)
+            forecast_days = int(days_param)
             models = [m.strip().upper() for m in models_param.split(",") if m.strip()]
         except (ValueError, TypeError):
             return Response(
