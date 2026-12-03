@@ -1,4 +1,4 @@
-# Weather app roadmap (2026-12-02)
+# Weather app roadmap (2026-12-03)
 
 Constraint that shapes everything: Render **free** web service, no permanent DB, no paid services.
 Sleeping instance (cold starts), ephemeral disk, one worker. Every upgrade must be stateless-first.
@@ -41,17 +41,23 @@ pre-PR lint script fix (#121), quieter Dependabot PRs (#122, #123).
 Merged 2026-11-30 to 2026-12-01 (Track M, the model-run meteogram): M0 #125, M1 #126, M2 #128,
 M3 #129, M4 #130, M5 #132, plus follow-ups #127, #131 and #133 (see Track M below).
 
-Built 2026-12-02 in one PR (the rest of the plan): F5 `pip-audit`, F2-F3 `views/` package, F1 mypy
+Built 2026-12-02 in one PR, #135 (the rest of the plan): F5 `pip-audit`, F2-F3 `views/` package, F1 mypy
 gate (it found the hourly feels-like bug, fixed in the same PR), F4 test files grouped by module,
 D3 alert shapes on the radar map, C5 index-phase composites, F6 truststore in `manage.py`. With that,
 every planned item is done; what remains is the "Before going public" list.
+
+Follow-ups merged 2026-12-03: `collectstatic` output no longer tracked (#136), `make test` runs the
+CI pytest command (#137), dead code removed from `weather.js` (#138), and three local-day fixes:
+regional report age (#139), hourly sunrise and sunset (#140) and model verification (#141).
 
 ## Known findings
 
 - Python `requests` cannot verify TLS on the owner's Windows machine (curl can). Fixed by F6:
   `truststore` is a dev dependency and `manage.py` calls `truststore.inject_into_ssl()` when it is
   installed (`WEATHER_TRUSTSTORE=0` skips it); production never runs it.
-- `npm run lint:js` shows about 550 CRLF-only errors locally; files are clean as LF.
+- `npm run lint:js` showed about 550 CRLF-only errors on a Windows checkout; `.gitattributes` now
+  checks text files out with LF, so a fresh clone is clean (an existing clone needs its files checked
+  out again).
 - Open-Meteo's free tier is non-commercial and rate-limited: the main risk of going public.
 - NOAA retired NAM on 2026-11-03 and replaced it with RRFS. The app now offers RRFS
   (`ncep_rrfs_conus`, 3 km) and RRFS-NA (`ncep_rrfs_north_america`, 13 km, also covers Alaska,

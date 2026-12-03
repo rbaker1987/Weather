@@ -17,6 +17,7 @@
 - `weather_app/staticfiles/` (the `collectstatic` output, rebuilt on every deploy) is no longer tracked in git (#136).
 - `make test` runs the same pytest command as CI, and the `clear_cache.py` script, which never cleared a running server's cache, is removed (#137).
 - Unused functions are removed from `weather.js`, which loads on every page (#138).
+- `.gitattributes` checks text files out with LF, so a Windows checkout no longer shows hundreds of CRLF lint errors; the roadmap records #135 to #141 (#142).
 
 ### Fixed
 
