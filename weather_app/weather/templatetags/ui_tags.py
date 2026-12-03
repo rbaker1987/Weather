@@ -1,10 +1,12 @@
+from typing import Any
+
 from django import template
 
 register = template.Library()
 
 
 @register.filter(name="condition_icon")
-def condition_icon(forecast_or_text, period_type="day"):
+def condition_icon(forecast_or_text: Any, period_type: Any = "day") -> str:
     """Map a text description to a Font Awesome icon name, adjusted by precipitation probability.
 
     Can accept either a forecast object or text string.
@@ -108,7 +110,7 @@ def condition_icon(forecast_or_text, period_type="day"):
 
 
 @register.filter(name="temp_bg_class")
-def temp_bg_class(value):
+def temp_bg_class(value: Any) -> str:
     """Return a CSS class for temperature background if value is valid."""
     try:
         v = int(value)
@@ -118,7 +120,7 @@ def temp_bg_class(value):
 
 
 @register.filter(name="should_show_feels_like")
-def should_show_feels_like(forecast_or_temp, apparent_temp=None):
+def should_show_feels_like(forecast_or_temp: Any, apparent_temp: Any = None) -> bool:
     """Determine if apparent temperature should be displayed.
 
     Returns True if apparent temperature differs significantly from actual temperature.
@@ -155,7 +157,7 @@ def should_show_feels_like(forecast_or_temp, apparent_temp=None):
 
 
 @register.filter(name="pop_icon")
-def pop_icon(forecast_or_pop, condition_text=None):
+def pop_icon(forecast_or_pop: Any, condition_text: Any = None) -> str:
     """Return icon for precipitation probability display.
 
     Always returns 'tint' (water droplet) icon for PoP percentage display.
@@ -169,7 +171,7 @@ def pop_icon(forecast_or_pop, condition_text=None):
 
 
 @register.filter(name="is_mixed_precip")
-def is_mixed_precip(forecast_or_text):
+def is_mixed_precip(forecast_or_text: Any) -> bool:
     """Return True if forecast text indicates mixed rain and snow.
 
     Detects presence of any rain keywords AND any snow keywords.
@@ -194,7 +196,7 @@ def is_mixed_precip(forecast_or_text):
 
 
 @register.filter(name="is_snow_precip")
-def is_snow_precip(forecast_or_text):
+def is_snow_precip(forecast_or_text: Any) -> bool:
     """Return True if forecast text indicates any snow related precipitation without rain keywords.
 
     Can accept either a forecast object or text string.
@@ -219,7 +221,7 @@ def is_snow_precip(forecast_or_text):
 
 
 @register.filter(name="round_pop")
-def round_pop(value):
+def round_pop(value: Any) -> Any:
     """Round precipitation probability to nearest 10%.
 
     Usage:
@@ -235,7 +237,7 @@ def round_pop(value):
 
 
 @register.filter(name="needs_chance_layout")
-def needs_chance_layout(forecast_obj):
+def needs_chance_layout(forecast_obj: Any) -> str:
     """Check if this forecast should use the chance layout (cloud with icons below).
 
     Returns 'mixed' for mixed precip, 'snow' for snow-only 20-49%, or empty string.

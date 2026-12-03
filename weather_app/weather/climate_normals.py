@@ -94,7 +94,10 @@ def compute_daily_normals(daily: dict[str, Any]) -> dict[DayKey, Normal]:
                 window.append(raw[neighbor])
         if window:
             smoothed[_key(year_start + offset)] = {
-                name: _mean(entry[name] for entry in window) for name in _FIELDS
+                name: _mean(
+                    value for entry in window if (value := entry[name]) is not None
+                )
+                for name in _FIELDS
             }
     return smoothed
 
@@ -104,7 +107,7 @@ def fetch_daily_normals(latitude: float, longitude: float) -> dict[DayKey, Norma
     latitude = round(latitude, COORDINATE_PLACES)
     longitude = round(longitude, COORDINATE_PLACES)
     cache_key = f"climate-daily-normals:{latitude}:{longitude}"
-    cached = cache.get(cache_key)
+    cached: dict[DayKey, Normal] | None = cache.get(cache_key)
     if cached is not None:
         return cached
 

@@ -1,4 +1,4 @@
-"""Coverage tests for low-coverage API endpoints."""
+"""Tests for the forecast summarize API (/api/summarize_forecast/)."""
 
 from unittest.mock import patch
 

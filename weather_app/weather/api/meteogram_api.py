@@ -1,5 +1,6 @@
 """API endpoints for the model-run meteogram: one run's data, and the recent runs."""
 
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
@@ -34,7 +35,7 @@ class MeteogramAPIView(APIView):
     permission_classes = []  # Public endpoint
     throttle_classes = [MeteogramThrottle]
 
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         try:
             lat, lon = validate_coordinates(
                 request.query_params.get("latitude"),
@@ -63,7 +64,7 @@ class MeteogramRunsAPIView(APIView):
     permission_classes = []  # Public endpoint
     throttle_classes = [MeteogramRunsThrottle]
 
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         try:
             data = meteogram.list_runs(request.query_params.get("model"))
         except meteogram.MeteogramError as exc:

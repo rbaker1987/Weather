@@ -245,7 +245,7 @@
         </div>
       </div>
       <div class="card-body p-0">
-        {% include 'weather/components/radar_map.html' with map_id='radarMap' lat=location.latitude lon=location.longitude location_name=location.display_name no_wrapper=True hide_header=True %}
+        {% include 'weather/components/radar_map.html' with map_id='radarMap' lat=location.latitude lon=location.longitude location_name=location.display_name no_wrapper=True hide_header=True alerts_url=alert_shapes_url %}
       </div>
     </div>
   </div>
@@ -449,6 +449,33 @@
             </table>
           </div>
         </div>
+        <div id="climateCompositePanel" class="mt-3 d-none">
+          <h6 class="climate-subsection-title">Weather by index phase</h6>
+          <p id="climateCompositeSummary" class="text-muted small mb-2"></p>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div style="position: relative; height: 260px">
+                <canvas id="climateCompositeTempChart" role="img" aria-label="Mean temperature anomaly by index phase"></canvas>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div style="position: relative; height: 260px">
+                <canvas id="climateCompositePrecipChart" role="img" aria-label="Precipitation anomaly by index phase"></canvas>
+              </div>
+            </div>
+          </div>
+          <details class="mt-2 small">
+            <summary>Show the numbers</summary>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-0">
+                <thead>
+                  <tr><th>Index</th><th>Phase</th><th>Temp anomaly (&deg;F)</th><th>Precip anomaly (in/day)</th></tr>
+                </thead>
+                <tbody id="climateCompositeBody"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
       </div>
     </div>
   </div>
@@ -648,6 +675,7 @@
         }
       if (climateEventHighlights) climateEventHighlights.replaceChildren();
       if (climateEventPanel) climateEventPanel.classList.add('d-none');
+      document.getElementById('climateCompositePanel')?.classList.add('d-none');
       if (climateEmpty) climateEmpty.classList.add('d-none');
       if (climatePrompt) climatePrompt.classList.add('d-none');
 
@@ -784,6 +812,7 @@
                 climateStatus.textContent = `Showing ${data.correlations.length} correlations for the centered week around ${data.calendar_day} across ${data.year_count} completed years. * = statistically significant (p < 0.05); † = small sample, read with caution; hover a value for Spearman, detrended r, and confidence interval.`;
           }
           renderAnalogYears(data.analogs);
+          renderComposites(data.composites, data.composite_testing);
           enableClimateCsv(data);
           const caveatList = document.getElementById('climateAnalysisCaveats');
           if (caveatList) {
@@ -912,6 +941,130 @@
       const button = document.getElementById('loadSeasonalOutlookBtn');
       if (button) button.addEventListener('click', loadSeasonalOutlook);
   });
+
+  // Index-phase composites: mean weather in each phase's years minus the all-years mean.
+  // Daily indices are standardized across the years shown before the +/-0.5 split; ENSO's
+  // ONI keeps its own units (deg C), so its phases are warm and cool ENSO states.
+  const compositeCharts = {};
+  const COMPOSITE_PHASES = [
+      { key: 'negative', label: 'Negative / cool ENSO', color: '#4c78a8' },
+      { key: 'neutral', label: 'Neutral', color: '#9e9e9e' },
+      { key: 'positive', label: 'Positive / warm ENSO', color: '#e45756' },
+  ];
+  const COMPOSITE_SIGNIFICANCE = 0.05;
+
+  function compositeIndexLabel(item) {
+      const name = item.index === 'oni' ? 'ENSO' : item.index.toUpperCase();
+      return item.cadence === 'monthly' ? `${name} (monthly)` : name;
+  }
+
+  function compositePhaseLabel(item, phaseKey) {
+      const limit = Number(item.threshold).toFixed(1);
+      if (item.scale === 'degC') {
+          if (phaseKey === 'positive') return `Warm ENSO (ONI ≥ +${limit} °C)`;
+          if (phaseKey === 'negative') return `Cool ENSO (ONI ≤ −${limit} °C)`;
+          return `Neutral (|ONI| < ${limit} °C)`;
+      }
+      if (phaseKey === 'positive') return `Positive (≥ +${limit} SD)`;
+      if (phaseKey === 'negative') return `Negative (≤ −${limit} SD)`;
+      return `Neutral (within ${limit} SD)`;
+  }
+
+  function compositeCell(entry, field, places) {
+      const value = entry.anomaly[field];
+      if (value == null) return `n/a (n=${entry.count[field] || 0})`;
+      const p = entry.p_value[field];
+      const star = p != null && p < COMPOSITE_SIGNIFICANCE ? ' *' : '';
+      const few = entry.warnings[field] && entry.warnings[field].length ? ' †' : '';
+      return `${value >= 0 ? '+' : ''}${Number(value).toFixed(places)}${star} (n=${entry.count[field]}${few})`;
+  }
+
+  function drawCompositeChart(canvasId, composites, field, unit, places) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (compositeCharts[canvasId]) compositeCharts[canvasId].destroy();
+      const fewYears = (item, key) => (item.phases[key].warnings[field] || []).length > 0;
+      const datasets = COMPOSITE_PHASES.map((phase) => ({
+          label: phase.label,
+          data: composites.map((item) => item.phases[phase.key].anomaly[field]),
+          // Phases resting on few years for this field are drawn faded.
+          backgroundColor: composites.map((item) => phase.color + (fewYears(item, phase.key) ? '66' : 'ff')),
+          borderColor: phase.color,
+          borderWidth: 1,
+          phaseKey: phase.key,
+      }));
+      compositeCharts[canvasId] = new Chart(canvas, {
+          type: 'bar',
+          data: { labels: composites.map(compositeIndexLabel), datasets },
+          options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                  title: { display: true, text: field === 'mean_temperature' ? `Mean temperature anomaly (${unit})` : `Precipitation anomaly (${unit})` },
+                  tooltip: {
+                      callbacks: {
+                          label: (context) => {
+                              const item = composites[context.dataIndex];
+                              const key = context.dataset.phaseKey;
+                              const phase = item.phases[key];
+                              const value = context.parsed.y;
+                              const shown = value == null ? 'no years' : `${value >= 0 ? '+' : ''}${value.toFixed(places)} ${unit}`;
+                              const p = phase.p_value[field];
+                              const pText = p == null ? '' : `, p=${p.toFixed(3)}`;
+                              const caution = fewYears(item, key) ? ' (few years: read with caution)' : '';
+                              return `${compositePhaseLabel(item, key)}: ${shown}, n=${phase.count[field] || 0}${pText}${caution}`;
+                          },
+                      },
+                  },
+              },
+              scales: { y: { title: { display: true, text: unit } } },
+          },
+      });
+  }
+
+  function renderComposites(composites, testing) {
+      const panel = document.getElementById('climateCompositePanel');
+      const body = document.getElementById('climateCompositeBody');
+      const summary = document.getElementById('climateCompositeSummary');
+      if (!panel || !body || !summary) return;
+      body.replaceChildren();
+      const order = ['nao', 'ao', 'pna', 'oni', 'epo', 'wpo'];
+      const items = (composites || [])
+          .filter((item) => item.all_years.mean_temperature != null || item.all_years.precipitation != null)
+          .sort((a, b) => order.indexOf(a.index) - order.indexOf(b.index));
+      if (!items.length) {
+          panel.classList.add('d-none');
+          return;
+      }
+      let text = 'Each bar is the average for the years in that phase minus the average over all years, '
+          + 'using the same centered week. Daily indices are standardized across these years and split at ±0.5 SD; '
+          + 'ENSO uses the ONI itself, split at ±0.5 °C (a warm or cool state, not an official El Niño or La Niña episode). '
+          + 'Faded bars and † rest on fewer than 10 years; * marks p < 0.05 against the other years (permutation test).';
+      if (testing && testing.tests) {
+          text += ` ${testing.significant} of ${testing.tests} phase averages pass that test; about ${testing.expected_by_chance} would by chance alone.`;
+      }
+      summary.textContent = text;
+      drawCompositeChart('climateCompositeTempChart', items, 'mean_temperature', '°F', 1);
+      drawCompositeChart('climateCompositePrecipChart', items, 'precipitation', 'in/day', 3);
+      items.forEach((item) => {
+          COMPOSITE_PHASES.forEach((phase) => {
+              const entry = item.phases[phase.key];
+              const row = document.createElement('tr');
+              [
+                  compositeIndexLabel(item),
+                  compositePhaseLabel(item, phase.key),
+                  compositeCell(entry, 'mean_temperature', 1),
+                  compositeCell(entry, 'precipitation', 3),
+              ].forEach((cellText) => {
+                  const cell = document.createElement('td');
+                  cell.textContent = cellText;
+                  row.appendChild(cell);
+              });
+              body.appendChild(row);
+          });
+      });
+      panel.classList.remove('d-none');
+  }
 
   function renderAnalogYears(analogs) {
       const panel = document.getElementById('climateAnalogPanel');

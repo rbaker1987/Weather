@@ -1,4 +1,4 @@
-"""Tests for apparent-temperature utility branches."""
+"""Tests for the apparent temperature (heat index and wind chill) utility."""
 
 from weather.utils.apparent_temperature import calculate_apparent_temperature
 
