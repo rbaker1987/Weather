@@ -27,6 +27,20 @@ HOURLY_CACHE_SECONDS = 10 * 60
 logger = logging.getLogger("weather")
 
 
+def _timezone_name(lat: float, lon: float) -> str:
+    """IANA time zone name for a point (cached), or "UTC" when it is unknown."""
+    key = (round(lat, 2), round(lon, 2))
+    tz_name = _TZ_CACHE.get(key)
+    if tz_name:
+        return tz_name
+    try:
+        tz_name = TimezoneFinder().timezone_at(lat=lat, lng=lon) or "UTC"
+    except Exception:
+        return "UTC"
+    _TZ_CACHE[key] = tz_name
+    return tz_name
+
+
 class HourlyForecastForLocationAPIView(APIView):
     """
     Returns hourly forecast for a location and date, or next N hours for lat/lon.
@@ -52,16 +66,7 @@ class HourlyForecastForLocationAPIView(APIView):
             lat_f = float(lat)
             lon_f = float(lon)
 
-            # Determine timezone for provided lat/lon
-            try:
-                key = (round(lat_f, 2), round(lon_f, 2))
-                tz_name = _TZ_CACHE.get(key)
-                if not tz_name:
-                    tf = TimezoneFinder()
-                    tz_name = tf.timezone_at(lat=lat_f, lng=lon_f) or "UTC"
-                    _TZ_CACHE[key] = tz_name
-            except Exception:
-                tz_name = "UTC"
+            tz_name = _timezone_name(lat_f, lon_f)
 
             # Fetch NWS hourly forecast
             headers = {"User-Agent": "(Weather App, contact@example.com)"}
@@ -287,11 +292,14 @@ class HourlyForecastForLocationAPIView(APIView):
             # Create location info (name doesn't matter for calculation)
             location = LocationInfo(latitude=lat, longitude=lon)
 
-            # Get sun times for the date in UTC
-            s = sun(location.observer, date=date, tzinfo=dt_timezone.utc)
+            # Ask for the events of the place's own calendar day, then return them in
+            # UTC. Asking for the UTC day pairs the morning's sunrise with the previous
+            # evening's sunset wherever sunset falls after 00:00 UTC (the western US
+            # all year, the rest of the US in summer), so every hour read as night.
+            s = sun(location.observer, date=date, tzinfo=_timezone_name(lat, lon))
 
-            sunrise_dt = s["sunrise"]
-            sunset_dt = s["sunset"]
+            sunrise_dt = s["sunrise"].astimezone(dt_timezone.utc)
+            sunset_dt = s["sunset"].astimezone(dt_timezone.utc)
 
             return sunrise_dt, sunset_dt
 
