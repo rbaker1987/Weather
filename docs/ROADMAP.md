@@ -1,8 +1,9 @@
-# Weather app roadmap (2026-12-03)
+# Weather app roadmap (2026-12-05)
 
 Constraint that shapes everything: Render **free** web service, no permanent DB, no paid services.
 Sleeping instance (cold starts), ephemeral disk, one worker. Every upgrade must be stateless-first.
-Audience: the owner today; possibly public long-term (not yet). Avoid choices that block going public.
+Audience: the owner. The app stays **non-commercial** for now (decided 2026-12-02), so Open-Meteo's
+free tier is acceptable; avoid choices that would block going public later.
 
 ## Done
 
@@ -86,10 +87,16 @@ regional report age (#139), hourly sunrise and sunset (#140) and model verificat
   first, cross-section next, run-trend overlay optional.
 - Rules for every PR: Conventional Commits, coverage >= 90% and diff coverage >= 80%, ruff, no
   persisted state, never label monthly indices as daily, no push/PR/auto-merge without approval.
+- Model comparison (Track N, decided 2026-12-02): a "Compare models" **mode on the meteogram page**,
+  built on `meteogram.MODELS`. It **replaces** the models page chart and the place page's model
+  comparison; `/api/model-comparison/` and its `MODEL_CONFIGS` are then deleted, leaving one model table.
+- Ensembles (Track P, decided 2026-12-02): **GEFS 0.25° and ECMWF IFS 0.25° ENS** only.
+- Later or dropped: a Skew-T sounding waits until after Track P (archived runs keep only 10 levels);
+  precipitation in Recent Accuracy is dropped (too noisy against point gauges).
 
 ## Plan (PRs by track)
 
-Every track below is built (see Done).
+Tracks C, D and F below are built (see Done). Next: Track N, then Track P.
 
 ### Track M: model-run meteogram
 
@@ -236,6 +243,50 @@ a popup per alert.
 - **F5:** `.github/workflows/pip-audit.yml` audits a fresh install of the production dependencies
   on every PR and weekly. Weekly Dependabot was not added: #122 made it monthly with pip version
   PRs off on purpose, because without a lock file they only raised minimums on paper.
+
+### Track N: model comparison on the meteogram
+
+`/models/` overlays every model on one Chart.js chart from `/api/model-comparison/`, and
+`location_detail.html` uses that API too. Its `MODEL_CONFIGS` differs from `meteogram.MODELS`: GFS
+comes from `/v1/gfs` and ICON from `/v1/dwd-icon` (seamless blends; GFS mixes in HRRR at short
+range), and each model is cut at a fixed `max_days`. So the models page and the meteogram can show
+different "GFS" values for the same place and hour. Track N rebuilds comparison on the meteogram's
+model table.
+
+| PR  | Content                                                                                          | Depends on | Size |
+| --- | ------------------------------------------------------------------------------------------------ | ---------- | ---- |
+| N1  | `meteogram.compare()` and `/api/meteogram/compare/`: latest run of several models, surface only  | -          | M    |
+| N2  | "Compare models" mode on the meteogram page (`?compare=GFS,ECMWF,...`)                           | N1         | M    |
+| N3  | Daily table per model (high, low, precipitation) coloured by the `model_spread` agreement levels | N1, N2     | S    |
+| N4  | Models page and place page move onto N1; delete `ModelComparisonAPIView` and `MODEL_CONFIGS`     | N2         | M    |
+
+- **N1:** `?latitude=&longitude=&models=GFS,ECMWF,...`. Surface fields only (temperature, dewpoint,
+  precipitation, snowfall, wind, gusts, cloud cover, sea-level pressure). One forecast-API request
+  per model, in parallel, with each model's run time from `meta.json`. A model that is unavailable or
+  outside its domain gets its own reason and never fails the rest. Cached 10 minutes per model and
+  place. About 1 call per model for 7 days, up to about 1.5 for 16 days.
+- **N2:** the meteogram's time axis and 3-day / 7-day / whole-run buttons; panels for temperature,
+  dewpoint, running precipitation and snowfall totals, wind and gusts, pressure and cloud cover. One
+  fixed colour per model on every panel; a legend click hides that model everywhere. Regional
+  models (HRRR 48 h, RRFS 84 h) simply stop. Default selection: GFS, ECMWF, ICON, GEM, plus HRRR and
+  RRFS inside CONUS. The model list stays in the URL.
+- **N3:** reuses the N1 data; no second fetch.
+- **N4:** Model Agreement and Recent Accuracy stay on the models page.
+
+### Track P: ensemble plumes
+
+Open-Meteo `/v1/ensemble` (free for non-commercial use): GFS Ensemble 0.25° (31 members, 10 days,
+every 6 h) and ECMWF IFS 0.25° ENS (51 members, 15 days, every 6 h).
+
+| PR  | Content                                                                                     | Depends on | Size |
+| --- | ------------------------------------------------------------------------------------------- | ---------- | ---- |
+| P0  | Spike: measure a member request's real call cost and payload size; record it here           | -          | S    |
+| P1  | `ensemble.py` and `/api/ensemble/`: members reduced to percentiles (10/25/50/75/90), cached | P0         | M    |
+| P2  | Plume panels in compare mode: member lines, median, 10-90% band, chance of precipitation    | P1, N2     | M    |
+
+- **P1:** temperature, precipitation and wind for every member; the server returns the percentiles
+  plus the members for the faint lines. Cached 30-60 minutes (the ensembles update every 6 hours).
+- **P2:** precipitation as the chance of more than 0.01, 0.25 and 1 inch by day.
 
 ## Before going public
 
