@@ -166,7 +166,7 @@ step "commit messages ($BASE..HEAD)" check_commit_messages
 step "django check --deploy + makemigrations --check" django_checks
 step "tests + 90% coverage" env PYTHONPATH="$WT/weather_app" DJANGO_SETTINGS_MODULE=config.settings \
   "$PYTHON" -m pytest tests -q -p no:cacheprovider --cov=weather --cov-fail-under=90 --cov-report=xml:cov.xml
-step "diff coverage >= 80% vs $BASE" "diff-cover$EXE" cov.xml --compare-branch="$BASE" --fail-under=80
+step "diff coverage >= 80% vs $BASE" "$BIN/diff-cover$EXE" cov.xml --compare-branch="$BASE" --fail-under=80
 
 echo
 echo "NOTE: detect-secrets and django-upgrade (and CodeQL) are checked only by CI, on every PR."
