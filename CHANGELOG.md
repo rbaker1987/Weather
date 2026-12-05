@@ -4,6 +4,7 @@
 
 ### Added
 
+- Roadmap plans Track N (model comparison as a mode on the meteogram page, replacing the models page chart) and Track P (GEFS and ECMWF ensemble plumes), and records that the app stays non-commercial.
 - PR hand-off rules in `CLAUDE.md`: every PR handed to Ralph is out of draft, up to date with the base branch, passing CI and linked; plus usage pacing early in the week (#143).
 - Active NWS alerts drawn on the place page's radar map, coloured by severity, with a "Weather alerts" layer toggle (#135).
 - "Weather by index phase" on the climate analysis: temperature and precipitation anomalies for each teleconnection phase, with per-field counts, a permutation-test marker and a chance caveat (#135).
