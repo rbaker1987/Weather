@@ -12,6 +12,7 @@
 - "Weather by index phase" on the climate analysis: temperature and precipitation anomalies for each teleconnection phase, with per-field counts, a permutation-test marker and a chance caveat (#135).
 - Weekly `pip-audit` dependency audit in CI, also run on every PR (#135).
 - Agent map in `CLAUDE.md`: which repo or shared agent handles each kind of work, and a changelog entry inside every PR (#134).
+- Rule in `CLAUDE.md` to resolve review comments before a PR is merged or handed back: address each comment, mark each addressed review conversation resolved, and reply under comments in the PR's main conversation (#147).
 
 ### Changed
 
