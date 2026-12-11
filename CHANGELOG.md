@@ -4,6 +4,8 @@
 
 ### Added
 
+- Weather alerts explain themselves: what the level (warning, watch or advisory) means, the NWS "what to do" instructions, and the full alert text behind a "Full alert text" toggle.
+- Roadmap plans Track U, usability fixes from a UI/UX review for weather novices and hobbyists.
 - Roadmap plans Track N (model comparison as a mode on the meteogram page, replacing the models page chart) and Track P (GEFS and ECMWF ensemble plumes), and records that the app stays non-commercial.
 - PR hand-off rules in `CLAUDE.md`: every PR handed to Ralph is out of draft, up to date with the base branch, passing CI and linked; plus usage pacing early in the week (#143).
 - Active NWS alerts drawn on the place page's radar map, coloured by severity, with a "Weather alerts" layer toggle (#135).
@@ -13,6 +15,8 @@
 
 ### Changed
 
+- Outside the US the place page shows one notice that the NWS does not cover the place, hides the NWS sections and leads with the model data, instead of an error in each NWS section.
+- Navigation links are white on the blue bar (about 4.6:1 contrast instead of 2.5:1), and the footer names its data sources instead of a "Data refreshed" time that was only the page's render time.
 - mypy is now a CI gate, and every module in `weather_app/weather` is annotated (#135).
 - `views.py` is split into a `views/` package by page; tests are grouped by the module they cover (#135).
 - The dev server checks TLS certificates against the OS store when `truststore` is installed; `WEATHER_TRUSTSTORE=0` turns it off (#135).
@@ -23,6 +27,8 @@
 
 ### Fixed
 
+- The logo is drawn as outlines, so it is no longer clipped to "RALPH'S WEATHE" on systems without the Impact font.
+- `/api/hourly_forecast/` answers 404 with `"unsupported": true` for places outside NWS coverage instead of a 500.
 - `scripts/lint_all.sh` finds `diff-cover` on Windows: the venv folder it added to `PATH` starts with a drive letter (`C:/...`), whose colon split the entry, so the diff-coverage step always failed locally.
 - Hourly feels-like was always empty because the apparent-temperature call used the wrong argument names (#135).
 - Climate analysis weekly averages no longer use a field that is missing on more than one day of the week (#135).
