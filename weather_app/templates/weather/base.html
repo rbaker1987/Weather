@@ -86,6 +86,11 @@
         color: white !important;
       }
 
+      /* Bootstrap's dimmed navbar-dark links are about 2.5:1 on this blue; white is 4.6:1. */
+      .navbar-dark .navbar-nav .nav-link {
+        color: #fff;
+      }
+
       .navbar-brand:hover {
         color: #ffd700 !important;
       }
@@ -183,12 +188,11 @@
         <div class="row">
           <div class="col-md-6">
             <h6>Ralph's Weather</h6>
-            <p class="text-muted">Powered by the National Weather Service API</p>
+            <p class="text-muted">
+              Forecasts and alerts from the National Weather Service; model data from Open-Meteo and NOAA
+            </p>
           </div>
           <div class="col-md-6 text-end">
-            <p class="text-muted">
-              <small> Data refreshed: {{ "now"|date:"Y-m-d H:i T" }} </small>
-            </p>
             <div>
               <a href="/api/" class="text-decoration-none me-3">
                 <i class="fas fa-code"></i> API Docs

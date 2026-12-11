@@ -459,6 +459,13 @@ class TestPlacePanelView:
         html = response.content.decode()
         assert "does not cover" in html
         assert "data-retry" not in html
+        assert response["X-Place-Unsupported"] == "1"
+
+    def test_failing_panel_inside_coverage_is_not_marked_unsupported(self, client):
+        with patch("requests.get", side_effect=OSError("down")):
+            response = self._get(client, "forecast")
+
+        assert "X-Place-Unsupported" not in response
 
     def test_one_failing_panel_does_not_affect_another(self, client):
         def get(url, **kwargs):

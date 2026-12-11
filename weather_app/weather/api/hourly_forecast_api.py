@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from timezonefinder import TimezoneFinder
 
+from ..place_service import is_unsupported_place
 from ..upstream import get_json
 from ..utils.apparent_temperature import calculate_apparent_temperature
 
@@ -247,6 +248,14 @@ class HourlyForecastForLocationAPIView(APIView):
             )
 
         except requests.RequestException as e:
+            if is_unsupported_place(e):
+                return Response(
+                    {
+                        "error": "The National Weather Service does not cover this location.",
+                        "unsupported": True,
+                    },
+                    status=status.HTTP_404_NOT_FOUND,
+                )
             logger.error(f"NWS API error: {e}")
             return Response(
                 {"error": "Failed to fetch forecast data"},
