@@ -1,4 +1,4 @@
-# Weather app roadmap (2026-12-05)
+# Weather app roadmap (2026-12-11)
 
 Constraint that shapes everything: Render **free** web service, no permanent DB, no paid services.
 Sleeping instance (cold starts), ephemeral disk, one worker. Every upgrade must be stateless-first.
@@ -96,7 +96,7 @@ regional report age (#139), hourly sunrise and sunset (#140) and model verificat
 
 ## Plan (PRs by track)
 
-Tracks C, D and F below are built (see Done). Next: Track N, then Track P.
+Tracks C, D and F below are built (see Done). Next: Track U (usability), then Track N, then Track P.
 
 ### Track M: model-run meteogram
 
@@ -287,6 +287,43 @@ every 6 h) and ECMWF IFS 0.25° ENS (51 members, 15 days, every 6 h).
 - **P1:** temperature, precipitation and wind for every member; the server returns the percentiles
   plus the members for the faint lines. Cached 30-60 minutes (the ensembles update every 6 hours).
 - **P2:** precipitation as the chance of more than 0.01, 0.25 and 1 inch by day.
+
+### Track U: usability for novices and hobbyists
+
+From a UI/UX review on 2026-12-11: every page was checked at desktop and phone width against canned
+upstream data (the sandbox could not reach the live site). The app has hobbyist depth (meteogram,
+model agreement, recent accuracy, composites) but the place page does not explain itself to a
+novice; the regional reports already show the pattern to copy (headline, chips, high/low, a compact
+week table). Model comparison charts are left to Track N, which replaces them.
+
+| PR  | Content                                                                                                   | Depends on | Size |
+| --- | --------------------------------------------------------------------------------------------------------- | ---------- | ---- |
+| U1  | Quick fixes: logo, alert details and instructions, non-US place page, empty footer label, nav contrast    | -          | S    |
+| U2  | Place page top: a plain-language headline and current conditions on the first phone screen; one control   | U1         | M    |
+| U3  | Compact hourly (chart or scrolling strip) and daily rows with the NWS text                                | U2         | M    |
+| U4  | Explain the jargon: index help, model descriptions, alert levels, a one-line climate-analysis verdict     | -          | S-M  |
+| U5  | Hobbyist detail: dewpoint, gusts, pressure and visibility now; wind direction and gusts by hour           | U3         | S    |
+| U6  | Accessibility and consistency: heading levels, card contrast, one time zone (the place's), labelled icons | -          | S-M  |
+
+- **U1:** the logo is SVG text in Impact, so outside Windows it renders as "RALPH⚡WEATHE"; draw
+  it without a font. Alerts show only the headline: add the NWS description and instruction ("what
+  to do") and a line on advisory / watch / warning. Outside the NWS area the page shows three "not
+  covered" boxes and a red hourly error (the hourly API answers 500, not 404): show one notice and
+  lead with the model data. Drop the empty "Data refreshed:" footer label. Nav links are about 2.5:1
+  on the blue bar; raise them to 4.5:1.
+- **U2:** the headline comes from the first NWS period's detailed forecast. On a phone the first
+  screen today is navigation (location dropdown, map, meteogram and back buttons); the temperature
+  is two screens down. The location dropdown says "Map Location (lat, lon)" under the place's name.
+- **U3:** 24 hourly cards take about 2,500 px on a phone, and 14 day/night cards hide a cold front.
+- **U4:** NAO/AO/PNA/EPO/WPO/ENSO are bare numbers; model cards do not say what each model is
+  (resolution, range, update interval); the climate analysis lists 48 correlations with no verdict
+  (for example "1 of 48 passed; about 2.4 would by chance: nothing stands out").
+- **U5:** the observation already carries dewpoint, gusts, pressure and visibility.
+- **U6:** the place page has two h1s and h5 section titles; the models page has no h1. White text on
+  the night cards is about 3.5-4:1. Observation, alert and "updated" times use the viewer's time zone
+  without a label, the forecast uses the place's. The per-section download icons have no label.
+  Also: the "Location Information" card (NWS office, grid) and the footer's Admin link are developer
+  detail; move them behind a "Data sources" disclosure.
 
 ## Before going public
 

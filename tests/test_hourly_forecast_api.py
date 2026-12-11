@@ -100,6 +100,20 @@ class TestHourlyForecastAPI:
         assert response.status_code == 500
         assert response.json()["error"] == "Failed to fetch forecast data"
 
+    def test_place_outside_nws_coverage_is_not_found(self):
+        import requests
+
+        error = requests.Response()
+        error.status_code = 404
+        with patch(
+            "weather.api.hourly_forecast_api.requests.get",
+            side_effect=requests.HTTPError(response=error),
+        ):
+            response = Client().get("/api/hourly_forecast/?lat=51.5&lon=-0.1")
+
+        assert response.status_code == 404
+        assert response.json()["unsupported"] is True
+
     def test_weather_icon_mapping(self):
         view = HourlyForecastForLocationAPIView()
         expected = {

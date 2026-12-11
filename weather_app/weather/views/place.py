@@ -130,6 +130,9 @@ class PlacePanelView(View):
                 {"message": message, "retryable": not unsupported},
                 status=404 if unsupported else 502,
             )
+            if unsupported:
+                # The page swaps every NWS section for one notice when it sees this.
+                response["X-Place-Unsupported"] = "1"
         else:
             response = render(request, f"weather/panels/{panel}.html", context)
         response["X-Place-Panel"] = (

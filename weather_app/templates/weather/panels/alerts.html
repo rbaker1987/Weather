@@ -1,4 +1,4 @@
-{% load ui_tags %}
+{% load ui_tags text_filters %}
 {% if active_alerts %}
 <div class="card weather-card">
       <div class="card-header bg-danger text-white">
@@ -23,8 +23,23 @@
                   >{{ alert.event }}</strong
                 >
               </div>
+              {% if alert.level_note %}
+              <p class="mb-2 fw-semibold">{{ alert.level_note }}</p>
+              {% endif %}
               {% if alert.headline %}
               <p class="mb-2" style="font-size: 1.1rem">{{ alert.headline }}</p>
+              {% endif %}
+              {% if alert.instruction %}
+              <div class="mb-2">
+                <strong>What to do:</strong>
+                {% for paragraph in alert.instruction|nws_paragraphs %}<p class="mb-1">{{ paragraph }}</p>{% endfor %}
+              </div>
+              {% endif %}
+              {% if alert.description %}
+              <details class="mb-2">
+                <summary>Full alert text</summary>
+                {% for paragraph in alert.description|nws_paragraphs %}<p class="mb-1 mt-1">{{ paragraph }}</p>{% endfor %}
+              </details>
               {% endif %}
               <div class="text-muted border-top pt-2 mt-2" style="font-size: 1rem">
                 {% if alert.onset %}<strong>Onset:</strong>

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from weather.templatetags.text_filters import truncate_smart
+from weather.templatetags.text_filters import nws_paragraphs, truncate_smart
 from weather.templatetags.ui_tags import (
     condition_icon,
     is_mixed_precip,
@@ -231,3 +231,14 @@ def test_truncate_smart_keeps_multiple_sentences_when_they_fit():
     text = "Sunny today. Clear tonight."
 
     assert truncate_smart(text, 30) == text
+
+
+def test_nws_paragraphs_joins_wrapped_lines_and_splits_on_blank_lines():
+    text = "* WHAT...Gusts\r\nto 50 mph.\r\n\r\n\n\n* WHERE...Cleveland."
+
+    assert nws_paragraphs(text) == ["* WHAT...Gusts to 50 mph.", "* WHERE...Cleveland."]
+
+
+@pytest.mark.parametrize("text", [None, "", "   "])
+def test_nws_paragraphs_of_nothing_is_empty(text):
+    assert nws_paragraphs(text) == []

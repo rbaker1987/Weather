@@ -225,6 +225,20 @@ def _alerts_url(latitude: float, longitude: float) -> str:
     return f"https://api.weather.gov/alerts/active?point={latitude},{longitude}"
 
 
+# What each NWS alert level asks of the reader, keyed by the last word of the event name.
+ALERT_LEVELS = {
+    "warning": "Warning: the hazard is happening or about to. Take action now.",
+    "watch": "Watch: conditions favor this hazard. Be prepared to act.",
+    "advisory": "Advisory: less serious, but it can still cause trouble. Use caution.",
+}
+
+
+def alert_level_note(event: str) -> str:
+    """One line on what an alert's level (warning, watch, advisory) asks of the reader."""
+    words = event.split()
+    return ALERT_LEVELS.get(words[-1].lower(), "") if words else ""
+
+
 def _fetch_alerts(latitude: float, longitude: float) -> list[SimpleNamespace]:
     features = _get_json(_alerts_url(latitude, longitude), TTL_ALERTS).get(
         "features", []
@@ -236,8 +250,10 @@ def _fetch_alerts(latitude: float, longitude: float) -> list[SimpleNamespace]:
         alerts.append(
             SimpleNamespace(
                 event=props.get("event", "Unknown"),
+                level_note=alert_level_note(props.get("event") or ""),
                 headline=props.get("headline", ""),
-                description=props.get("description", ""),
+                description=props.get("description") or "",
+                instruction=props.get("instruction") or "",
                 severity=(props.get("severity") or "unknown").lower(),
                 urgency=(props.get("urgency") or "unknown").lower(),
                 onset=_parse_iso(onset) if onset else None,
@@ -374,6 +390,8 @@ def fetch_alerts_panel(latitude: float, longitude: float) -> list[dict[str, Any]
             "event": alert.event,
             "headline": alert.headline,
             "description": alert.description,
+            "instruction": alert.instruction,
+            "level_note": alert.level_note,
             "severity": alert.severity,
             "urgency": alert.urgency,
             "onset": _iso(alert.onset),
