@@ -83,6 +83,8 @@ ALERTS = {
                 "severity": "Moderate",
                 "onset": "2026-11-18T12:00:00Z",
                 "expires": "2026-11-19T00:00:00Z",
+                "description": "* WHAT...Gusts to 50 mph.\n\n* WHERE...Cleveland\ncounty.",
+                "instruction": "Secure outdoor objects.",
             }
         },
         {"properties": {}},
@@ -396,6 +398,16 @@ class TestPlacePanelView:
         assert expected in response.content.decode()
         assert "<html" not in response.content.decode()  # a fragment, not a page
 
+    def test_alerts_panel_explains_the_alert(self, client):
+        with patch("requests.get", side_effect=_nws_get):
+            html = self._get(client, "alerts").content.decode()
+
+        assert "Advisory: less serious" in html
+        assert "What to do:" in html
+        assert "Secure outdoor objects." in html
+        assert "Full alert text" in html
+        assert "* WHERE...Cleveland county." in html
+
     def test_alerts_panel_shows_all_clear_when_there_are_none(self, client):
         def get(url, **kwargs):
             if "/alerts/" in url:
@@ -447,6 +459,13 @@ class TestPlacePanelView:
         html = response.content.decode()
         assert "does not cover" in html
         assert "data-retry" not in html
+        assert response["X-Place-Unsupported"] == "1"
+
+    def test_failing_panel_inside_coverage_is_not_marked_unsupported(self, client):
+        with patch("requests.get", side_effect=OSError("down")):
+            response = self._get(client, "forecast")
+
+        assert "X-Place-Unsupported" not in response
 
     def test_one_failing_panel_does_not_affect_another(self, client):
         def get(url, **kwargs):

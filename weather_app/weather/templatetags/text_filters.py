@@ -44,3 +44,15 @@ def truncate_smart(text: str | None, max_length: int = 120) -> str | None:
     if last_space > max_length * 0.8:  # Only use word boundary if it's reasonable
         return truncated[:last_space].strip() + "..."
     return truncated.strip() + "..."
+
+
+@register.filter
+def nws_paragraphs(text: str | None) -> list[str]:
+    """Split NWS product text into paragraphs, undoing its hard line wraps.
+
+    NWS wraps alert text at about 70 characters and separates paragraphs with a blank line.
+    """
+    if not text:
+        return []
+    blocks = text.replace("\r\n", "\n").split("\n\n")
+    return [" ".join(block.split()) for block in blocks if block.strip()]

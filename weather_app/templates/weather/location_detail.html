@@ -177,7 +177,7 @@
 {% endif %}
 
 <!-- NWS Hourly -->
-<div class="row mb-4">
+<div class="row mb-4" id="nwsHourlyRow">
   <div class="col-12">
     <div class="card weather-card">
       <div class="card-header d-flex justify-content-between align-items-center">
@@ -1132,15 +1132,15 @@
           const lon = {{ location.longitude }};
 
           // Use apiRequest if available, otherwise fetch
-          let resp;
-          if (window.apiRequest) {
-              resp = await window.apiRequest(`/api/hourly_forecast/?lat=${lat}&lon=${lon}&hours=24`);
-          } else {
-              const response = await fetch(`/api/hourly_forecast/?lat=${lat}&lon=${lon}&hours=24`, {
-                  headers: { 'Content-Type': 'application/json' }
-              });
-              resp = await response.json();
+          const response = await fetch(`/api/hourly_forecast/?lat=${lat}&lon=${lon}&hours=24`, {
+              headers: { 'Content-Type': 'application/json' }
+          });
+          const resp = await response.json();
+          if (response.status === 404 && resp && resp.unsupported) {
+              showOutsideNws();
+              return;
           }
+          if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
 
           const timeZone = resp?.timezone || 'UTC';
           const dateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -1407,6 +1407,26 @@
       mount.replaceChildren(card);
   }
 
+  // Outside NWS coverage (anywhere outside the US) every NWS section would fail the same
+  // way, so show one notice instead of an error in each and let the model data lead.
+  let outsideNws = false;
+  function showOutsideNws() {
+      if (outsideNws) return;
+      outsideNws = true;
+      ['currentRow', 'nwsHourlyRow', 'forecastRow'].forEach(function (id) {
+          const row = document.getElementById(id);
+          if (row) row.classList.add('d-none');
+      });
+      const mount = document.getElementById('alertsPanel');
+      if (!mount) return;
+      const note = document.createElement('div');
+      note.className = 'alert alert-info mb-0';
+      note.setAttribute('role', 'status');
+      note.textContent = 'The National Weather Service covers only the United States and its territories, '
+          + 'so there are no NWS forecasts or alerts here. The forecast models below cover the whole world.';
+      mount.replaceChildren(note);
+  }
+
   async function loadPanel(mount) {
       mount.setAttribute('aria-busy', 'true');
       try {
@@ -1417,6 +1437,11 @@
               showPanelError(mount, 'Could not load this section.');
               return;
           }
+          if (response.headers.get('X-Place-Unsupported') === '1') {
+              showOutsideNws();
+              return;
+          }
+          if (outsideNws) return;
           const html = await response.text();
           // Same-origin HTML rendered by Django templates (autoescaped).
           mount.innerHTML = html;
@@ -1444,6 +1469,15 @@
       try {
           const response = await fetch(`/api/place/current/?${params}`);
           const payload = await response.json();
+          if (payload.supported === false) {
+              showOutsideNws();
+              badge.className = 'badge bg-secondary mb-2';
+              badge.textContent = 'Outside NWS area';
+              note.textContent = 'Only the forecast models cover this place.';
+              if (office) office.textContent = 'n/a';
+              if (grid) grid.textContent = 'n/a';
+              return;
+          }
           if (!response.ok || payload.status !== 'success') {
               throw new Error(payload.error || 'unavailable');
           }
