@@ -83,6 +83,8 @@ ALERTS = {
                 "severity": "Moderate",
                 "onset": "2026-11-18T12:00:00Z",
                 "expires": "2026-11-19T00:00:00Z",
+                "description": "* WHAT...Gusts to 50 mph.\n\n* WHERE...Cleveland\ncounty.",
+                "instruction": "Secure outdoor objects.",
             }
         },
         {"properties": {}},
@@ -395,6 +397,16 @@ class TestPlacePanelView:
         assert response.status_code == 200
         assert expected in response.content.decode()
         assert "<html" not in response.content.decode()  # a fragment, not a page
+
+    def test_alerts_panel_explains_the_alert(self, client):
+        with patch("requests.get", side_effect=_nws_get):
+            html = self._get(client, "alerts").content.decode()
+
+        assert "Advisory: less serious" in html
+        assert "What to do:" in html
+        assert "Secure outdoor objects." in html
+        assert "Full alert text" in html
+        assert "* WHERE...Cleveland county." in html
 
     def test_alerts_panel_shows_all_clear_when_there_are_none(self, client):
         def get(url, **kwargs):

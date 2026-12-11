@@ -102,6 +102,25 @@ def test_alerts_panel_serializes_alerts():
     assert alerts[0]["severity"] == "moderate"
     assert alerts[0]["expires"].startswith("2026-11-19T00:00:00")
     assert alerts[1]["onset"] is None
+    assert alerts[0]["instruction"] == "Secure outdoor objects."
+    assert alerts[0]["level_note"].startswith("Advisory:")
+    assert alerts[1]["level_note"] == ""
+
+
+@pytest.mark.parametrize(
+    ("event", "level"),
+    [
+        ("Tornado Warning", "Warning:"),
+        ("Winter Storm Watch", "Watch:"),
+        ("Heat Advisory", "Advisory:"),
+        ("Special Weather Statement", ""),
+        ("", ""),
+    ],
+)
+def test_alert_level_note(event, level):
+    assert place_service.alert_level_note(event).startswith(level)
+    if not level:
+        assert place_service.alert_level_note(event) == ""
 
 
 POLYGON = {
