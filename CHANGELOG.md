@@ -16,6 +16,7 @@
 
 ### Changed
 
+- `CLAUDE.md` no longer says the shared agents aren't installed on the PC: they are linked in from a local clone, and cloud sessions do each shared agent's step themselves.
 - Outside the US the place page shows one notice that the NWS does not cover the place, hides the NWS sections and leads with the model data, instead of an error in each NWS section.
 - Navigation links are white on the blue bar (about 4.6:1 contrast instead of 2.5:1), and the footer names its data sources instead of a "Data refreshed" time that was only the page's render time.
 - mypy is now a CI gate, and every module in `weather_app/weather` is annotated (#135).
