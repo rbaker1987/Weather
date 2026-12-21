@@ -51,7 +51,7 @@ cd weather_app && python manage.py runserver 8000
 
 ## Agents
 
-Use an agent whenever one fits. This repo's own agents in `.claude/agents` come first here; shared agents from the private `rbaker1987/claude-agents` repo fill the gaps. The shared ones aren't installed on the PC yet, so until they are, only this repo's agents are available. A repo agent with the same name as a shared one replaces it; none share a name today. Agents can't call other agents, so the main session runs each chain in order.
+Use an agent whenever one fits. This repo's own agents in `.claude/agents` come first here; shared agents from the private `rbaker1987/claude-agents` repo fill the gaps. On the PC the shared ones are linked in from a local clone of that repo, so pulling it updates them. In cloud sessions and routines, where they aren't installed, do the shared agent's step yourself following the same order. A repo agent with the same name as a shared one replaces it; none share a name today. Agents can't call other agents, so the main session runs each chain in order.
 
 | Work                                                        | Agent                                                                                          |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
