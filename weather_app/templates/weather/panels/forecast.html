@@ -26,7 +26,7 @@
               <div class="card-header text-center py-2">
                 <strong>{{ day_group.date|date:"D, M j" }}</strong>
               </div>
-              <div class="card-body p-0 d-flex flex-column">
+              <div class="card-body p-0 d-flex flex-column forecast-pair">
                 {% if day_group.day %} {% include "weather/components/forecast_period_card.html" with period=day_group.day period_type="day" %} {% endif %} {% if day_group.night %} {% include "weather/components/forecast_period_card.html" with period=day_group.night period_type="night" %} {% endif %}
               </div>
             </div>

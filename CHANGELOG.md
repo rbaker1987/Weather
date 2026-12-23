@@ -16,6 +16,7 @@
 
 ### Changed
 
+- Phones: on the place page each NWS Daily day shows its day and night cards side by side instead of stacked (about half the scrolling), current conditions use a smaller background icon, the full model comparison button sits under its intro instead of over it, and the radar play bar spans the map with the color legend above it. Pages no longer scroll 4px sideways on phones, and the East Texas and NM Mountains reports get the same phone layout as the public weather pages (checked at 360 and 412 px wide).
 - `CLAUDE.md` no longer says the shared agents aren't installed on the PC: they are linked in from a local clone, and cloud sessions do each shared agent's step themselves.
 - Outside the US the place page shows one notice that the NWS does not cover the place, hides the NWS sections and leads with the model data, instead of an error in each NWS section.
 - Navigation links are white on the blue bar (about 4.6:1 contrast instead of 2.5:1), and the footer names its data sources instead of a "Data refreshed" time that was only the page's render time.
