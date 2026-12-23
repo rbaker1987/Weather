@@ -128,17 +128,71 @@ def test_normals_for_dates_keeps_none_for_missing_fields():
     assert rows[0]["precipitation"] is None
 
 
-def test_fetch_requests_the_baseline_once_and_caches_by_rounded_coordinates():
-    with patch.object(cn, "get_json", return_value={"daily": _daily()}) as get:
-        first = cn.fetch_daily_normals(35.2123, -97.4456)
-        second = cn.fetch_daily_normals(35.24, -97.41)  # rounds to the same place
+def _window_payload(url, *, params, timeout):
+    """Fake archive answer: constant values for exactly the requested dates."""
+    first = date.fromisoformat(params["start_date"])
+    last = date.fromisoformat(params["end_date"])
+    return {"daily": _daily_between(first, last)}
+
+
+def _daily_between(first, last, high=70.0, low=50.0, precip=0.1):
+    days = (last - first).days + 1
+    return {
+        "time": [(first + timedelta(days=n)).isoformat() for n in range(days)],
+        "temperature_2m_max": [high] * days,
+        "temperature_2m_min": [low] * days,
+        "precipitation_sum": [precip] * days,
+    }
+
+
+def test_fetch_asks_for_a_short_window_in_each_year_and_caches_it():
+    start = date(2026, 12, 23)
+    with patch.object(cn, "get_json", side_effect=_window_payload) as get:
+        first = cn.fetch_daily_normals(35.2123, -97.4456, start)
+        second = cn.fetch_daily_normals(35.24, -97.41, start)  # same rounded place
 
     assert first == second
-    assert get.call_count == 1
+    assert get.call_count == 30  # one per year, 1991-2020, and none for the repeat
+    windows = sorted(
+        (call.kwargs["params"]["start_date"], call.kwargs["params"]["end_date"])
+        for call in get.call_args_list
+    )
+    assert windows[0] == ("1991-12-20", "1992-01-10")
+    assert windows[-1] == ("2020-12-20", "2021-01-10")
     params = get.call_args.kwargs["params"]
     assert (params["latitude"], params["longitude"]) == (35.2, -97.4)
-    assert params["start_date"] == "1991-01-01"
-    assert params["end_date"] == "2020-12-31"
+
+
+def test_fetch_returns_only_the_requested_days_with_their_normals():
+    start = date(2026, 12, 23)
+    with patch.object(cn, "get_json", side_effect=_window_payload):
+        normals = cn.fetch_daily_normals(35.2, -97.4, start)
+
+    expected = {
+        ((start + timedelta(days=n)).month, (start + timedelta(days=n)).day)
+        for n in range(cn.WINDOW_DAYS)
+    }
+    assert set(normals) == expected
+    assert normals[(1, 7)]["temperature_2m_max"] == 70.0  # Jan has 29 years: enough
+    rows = cn.normals_for_dates(normals, start, cn.WINDOW_DAYS)
+    assert len(rows) == cn.WINDOW_DAYS
+
+
+def test_fetch_window_for_a_leap_day_uses_feb_28_in_other_years():
+    with patch.object(cn, "get_json", side_effect=_window_payload) as get:
+        cn.fetch_daily_normals(35.2, -97.4, date(2024, 2, 29))
+
+    starts = {call.kwargs["params"]["start_date"] for call in get.call_args_list}
+    assert "1991-02-25" in starts  # Feb 28 minus the smoothing margin
+    assert "1992-02-26" in starts  # a leap year keeps Feb 29
+
+
+def test_a_new_start_day_is_a_new_cache_entry():
+    with patch.object(cn, "get_json", side_effect=_window_payload) as get:
+        cn.fetch_daily_normals(35.2, -97.4, date(2026, 12, 23))
+        cn.fetch_daily_normals(35.2, -97.4, date(2026, 12, 24))
+
+    assert get.call_count == 60
 
 
 def test_fetch_wraps_upstream_failures():
