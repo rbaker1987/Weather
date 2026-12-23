@@ -467,3 +467,79 @@ def test_get_skips_model_without_data(view):
 
     assert response.status_code == 200
     assert response.data["models"][0]["data"] is None
+
+
+@pytest.mark.django_db
+class TestModelComparisonRequestPlan:
+    """The browser asks Open-Meteo itself; the server only says what to ask for."""
+
+    url = staticmethod(lambda: reverse("weather:model-comparison-request"))
+
+    def test_plan_lists_each_model_with_its_query_and_run(self, client):
+        run = datetime(2026, 12, 23, 12)
+        with (
+            patch(
+                "weather.api.model_comparison_api.model_runs.latest_run",
+                return_value=run,
+            ),
+            patch("requests.get") as get,
+        ):
+            response = client.get(
+                self.url(),
+                {
+                    "latitude": "32.35",
+                    "longitude": "-95.3",
+                    "models": "gfs,HRRR,NAM",
+                    "forecast_days": "7",
+                },
+            )
+
+        body = response.json()
+        assert response.status_code == 200
+        assert get.call_count == 0  # no forecast data is fetched on the server
+        gfs, hrrr, nam = body["models"]
+        assert gfs["url"] == "https://api.open-meteo.com/v1/gfs"
+        assert gfs["params"]["forecast_days"] == 7
+        assert "models" not in gfs["params"]
+        assert gfs["run_time"] == run.isoformat()
+        assert hrrr["params"]["models"] == "ncep_hrrr_conus"
+        assert hrrr["params"]["forecast_days"] == 2  # capped at the model's length
+        assert nam == {"name": "NAM", "error": "Unknown model"}
+
+    def test_plan_matches_the_server_side_query(self):
+        config = ModelComparisonAPIView.MODEL_CONFIGS["NBM"]
+        params = ModelComparisonAPIView.request_params(config, 32.35, -95.3, 16)
+        assert params["models"] == "ncep_nbm_conus"
+        assert params["forecast_days"] == 11
+        assert params["hourly"].startswith("temperature_2m,")
+
+    def test_missing_run_time_is_none(self, client):
+        with patch(
+            "weather.api.model_comparison_api.model_runs.latest_run",
+            side_effect=RuntimeError("down"),
+        ):
+            response = client.get(
+                self.url(),
+                {"latitude": "32.35", "longitude": "-95.3", "models": "GFS"},
+            )
+        assert response.json()["models"][0]["run_time"] is None
+
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {},
+            {"latitude": "32", "longitude": "-95"},
+            {"latitude": "x", "longitude": "-95", "models": "GFS"},
+            {"latitude": "95", "longitude": "-95", "models": "GFS"},
+            {
+                "latitude": "32",
+                "longitude": "-95",
+                "models": "GFS",
+                "forecast_days": "0",
+            },
+        ],
+    )
+    def test_rejects_bad_queries(self, client, params):
+        response = client.get(self.url(), params)
+        assert response.status_code == 400
+        assert response.json()["status"] == "error"

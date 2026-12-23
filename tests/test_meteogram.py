@@ -392,6 +392,54 @@ class TestAPI:
             assert client.get(self.url(), self.params).status_code == 429
 
 
+class TestRequestPlan:
+    url = staticmethod(lambda: reverse("weather:meteogram-request"))
+    params = {"latitude": "32.35", "longitude": "-95.3", "model": "GFS"}
+
+    def test_latest_run_plan_makes_no_data_call(self, client, latest_12z):
+        with patch.object(meteogram.upstream, "get_json") as get:
+            response = client.get(self.url(), self.params)
+
+        body = response.json()
+        assert response.status_code == 200
+        assert get.call_count == 0  # the browser fetches the data itself
+        assert body["status"] == "success"
+        assert body["run"] == "2026-11-30T12:00Z"
+        assert body["latest"] is True
+        assert body["forecast_hours"] == 384
+        assert body["url"] == meteogram.FORECAST_URL
+        assert body["params"]["models"] == "gfs_global"
+        assert body["params"]["latitude"] == 32.35
+
+    def test_past_run_plan_points_at_the_archive(self, client, latest_12z):
+        response = client.get(self.url(), {**self.params, "run": "2026-11-30T00:00"})
+
+        body = response.json()
+        assert body["latest"] is False
+        assert body["url"] == meteogram.SINGLE_RUNS_URL
+        assert body["params"]["run"] == "2026-11-30T00:00"
+
+    def test_plan_matches_the_server_request(self, latest_12z):
+        plan = meteogram.plan_request("gfs", 32.35, -95.3, None, now=NOW)
+        url, params = meteogram._request_params(
+            meteogram.MODELS["GFS"], RUN_12Z, True, 32.35, -95.3
+        )
+        assert (plan["url"], plan["params"]) == (url, params)
+
+    @pytest.mark.parametrize(
+        ("params", "status"),
+        [
+            ({"model": "NAM"}, 400),
+            ({"run": "2026-01-01T00:00"}, 404),
+            ({"latitude": "x"}, 400),
+        ],
+    )
+    def test_errors_map_to_status_codes(self, client, latest_12z, params, status):
+        response = client.get(self.url(), {**self.params, **params})
+        assert response.status_code == status
+        assert response.json()["status"] == "error"
+
+
 def test_every_meteogram_model_has_a_run_time_source():
     assert set(meteogram.MODELS) <= set(meteogram.model_runs.META_DOMAINS)
 
