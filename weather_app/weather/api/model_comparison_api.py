@@ -334,7 +334,7 @@ class ModelComparisonRequestAPIView(APIView):
         with ThreadPoolExecutor(max_workers=max(1, len(known))) as pool:
             run_times = dict(zip(known, pool.map(_run_time, known), strict=True))
 
-        plans = []
+        plans: list[dict[str, Any]] = []
         for name in models:
             config = configs.get(name)
             if config is None:
