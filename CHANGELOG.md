@@ -16,6 +16,7 @@
 
 ### Changed
 
+- Phones, second pass: the meteogram leaves room for each panel's legend so legends no longer cover the charts, uses narrower side margins and hides the chart toolbar; the models page shows its model cards two across, gives the comparison chart a phone-sized height instead of about 80px, and shrinks the agreement table so each day fits; the place page's model table keeps the date in view while the models scroll sideways; and the East Texas and NM Mountains reports wrap long table text, so the travel and ski area columns no longer run off the screen (checked at 360 px wide).
 - Phones: on the place page each NWS Daily day shows its day and night cards side by side instead of stacked (about half the scrolling), current conditions use a smaller background icon, the full model comparison button sits under its intro instead of over it, and the radar play bar spans the map with the color legend above it. Pages no longer scroll 4px sideways on phones, and the East Texas and NM Mountains reports get the same phone layout as the public weather pages (checked at 360 and 412 px wide).
 - `CLAUDE.md` no longer says the shared agents aren't installed on the PC: they are linked in from a local clone, and cloud sessions do each shared agent's step themselves.
 - Outside the US the place page shows one notice that the NWS does not cover the place, hides the NWS sections and leads with the model data, instead of an error in each NWS section.

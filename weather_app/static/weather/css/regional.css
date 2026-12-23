@@ -671,3 +671,27 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* Wrap long table text instead of pushing columns off a phone screen (Dec 23, 2026),
+   matching the public weather pages: two-column text tables (travel routes, ski areas)
+   wrap and align left, and only number cells stay on one line */
+.regional th,
+.regional td {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.regional td.num {
+  white-space: nowrap;
+}
+.regional .tbl table:has(thead th:nth-child(2):last-child) th,
+.regional .tbl table:has(thead th:nth-child(2):last-child) td {
+  white-space: normal;
+  text-align: left;
+  vertical-align: top;
+}
+.regional .tbl table:has(thead th:nth-child(2):last-child) td:first-child {
+  width: 42%;
+}
+.regional .tbl table:has(thead th:nth-child(2):last-child) td.num {
+  font-family: inherit;
+}

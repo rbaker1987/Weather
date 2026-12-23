@@ -1033,6 +1033,35 @@ a:hover {
     margin-bottom: 96px;
   }
 
+  /* Models page: badges like "NOAA (N. America)" wrap inside the two-across cards */
+  .model-card .model-badge {
+    white-space: normal;
+    text-align: left;
+  }
+
+  /* Model agreement table: smaller text so each day fits in a few lines */
+  #modelSpreadTable,
+  #modelAccuracyTable {
+    font-size: 0.85rem;
+  }
+
+  #modelSpreadTable .badge {
+    white-space: normal;
+  }
+
+  /* Place page model table: the date stays in view while the models scroll sideways */
+  .place-model-table {
+    font-size: 0.85rem;
+  }
+
+  .place-model-table tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    white-space: nowrap;
+    background: #fff;
+  }
+
   .leaflet-bottom.leaflet-right .info.legend img {
     max-width: 160px !important;
   }

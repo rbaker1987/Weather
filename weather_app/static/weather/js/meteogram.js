@@ -26,6 +26,10 @@
 
   const DEFAULT_RANGE_HOURS = 72;
   const PANEL_HEIGHT = 170;
+  // Below this screen width the figure uses its phone layout.
+  const NARROW_WIDTH = 576;
+  // Extra height above each panel on a phone, for a legend that wraps.
+  const NARROW_LEGEND_ROOM = 44;
   const COMPASS = [
     'N',
     'NNE',
@@ -572,6 +576,11 @@
 
   // ---- layout --------------------------------------------------------------
 
+  function isNarrow() {
+    // The chart can still be hidden when the figure is built, so go by the screen.
+    return window.matchMedia(`(max-width: ${NARROW_WIDTH - 0.02}px)`).matches;
+  }
+
   function axisName(index) {
     return index === 1 ? 'yaxis' : `yaxis${index}`;
   }
@@ -582,13 +591,19 @@
 
   function buildFigure(panels, x) {
     const totalWeight = panels.reduce((sum, p) => sum + p.weight, 0);
-    const gap = 0.045;
+    // On a phone each panel's legend wraps onto two or three rows, so every panel
+    // gets that much more room above it, and the side margins shrink.
+    const legendRoom = isNarrow() ? NARROW_LEGEND_ROOM : 0;
+    const plotHeight = totalWeight * PANEL_HEIGHT + 40 + panels.length * legendRoom;
+    const gap = (0.045 * (totalWeight * PANEL_HEIGHT + 40) + legendRoom) / plotHeight;
     const usable = 1 - gap * (panels.length - 1);
     const traces = [];
     const shapes = [];
     const layout = {
-      height: Math.round(totalWeight * PANEL_HEIGHT + 120),
-      margin: { l: 64, r: 64, t: 30, b: 50 },
+      height: Math.round(plotHeight + 80 + legendRoom),
+      margin: isNarrow()
+        ? { l: 44, r: 44, t: 30 + legendRoom, b: 50 }
+        : { l: 64, r: 64, t: 30, b: 50 },
       hovermode: 'x unified',
       barmode: 'stack',
       bargap: 0.15,
@@ -615,8 +630,8 @@
         y: domain[1],
         yanchor: 'bottom',
         bgcolor: 'rgba(0,0,0,0)',
-        font: { size: 11 },
-        title: { text: `<b>${panel.title}</b>`, font: { size: 12 } },
+        font: { size: isNarrow() ? 10 : 11 },
+        title: { text: `<b>${panel.title}</b>`, font: { size: isNarrow() ? 11 : 12 } },
         traceorder: 'normal', // one row: legend groups would otherwise each start a row
       };
       axis += 1;
@@ -954,6 +969,8 @@
     result.classList.remove('d-none');
     window.Plotly.react(chart, figure.traces, figure.layout, {
       responsive: true,
+      // On a phone the toolbar covers the first legend, and pinch zoom does its job.
+      displayModeBar: !isNarrow(),
       displaylogo: false,
       modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d'],
     });
