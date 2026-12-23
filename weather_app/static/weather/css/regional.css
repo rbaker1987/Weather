@@ -631,3 +631,43 @@
   font-size: 15px;
   line-height: 1.5;
 }
+
+/* Phone layout (Dec 23, 2026), matching the public weather pages */
+@media (max-width: 520px) {
+  .regional .sec-h {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .regional .sec-h span {
+    font-size: 14px;
+  }
+  .regional .day {
+    grid-template-columns: auto 26px 1fr;
+    gap: 4px 10px;
+  }
+  .regional .day b {
+    min-width: 44px;
+  }
+  .regional .day p {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .regional .facts {
+    grid-template-columns: 1fr;
+  }
+  .regional .fact .v {
+    font-size: 20px;
+  }
+  .regional .fact .k {
+    font-size: 12px;
+  }
+  .regional .fact p {
+    font-size: 14px;
+  }
+}
+@media (max-width: 420px) {
+  .regional .strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

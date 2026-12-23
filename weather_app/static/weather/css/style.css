@@ -362,9 +362,10 @@ a:hover {
     font-size: 2rem;
   }
 
+  /* match the 0.75rem row gutters so rows don't push the page 4px wider than the screen */
   .main-content {
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
   }
 
   .page-actions {
@@ -969,5 +970,70 @@ a:hover {
   .day-builder-card h4 {
     font-size: 1.1rem;
     margin-bottom: 0.75rem;
+  }
+}
+
+/* Phone layout (Dec 23, 2026): checked at 360 and 412 px wide */
+@media (max-width: 575.98px) {
+  /* NWS Daily: put each day's day and night cards side by side instead of stacked */
+  .forecast-pair {
+    flex-direction: row !important;
+  }
+
+  .forecast-pair > div {
+    flex: 1 1 0 !important;
+    min-width: 0;
+    min-height: 0 !important;
+    padding: 0.75rem 0.5rem !important;
+    border-bottom: 0 !important;
+  }
+
+  .forecast-pair h3 {
+    font-size: 1.5rem;
+  }
+
+  .forecast-pair span.d-block,
+  .forecast-pair p {
+    font-size: 0.95rem !important;
+  }
+
+  .forecast-pair p {
+    min-height: 0 !important;
+  }
+
+  /* Current conditions: a smaller background icon and tighter padding */
+  #currentConditionsIcon {
+    font-size: 5rem !important;
+  }
+
+  #currentConditionsSection > .card > .card-body {
+    padding: 1rem !important;
+  }
+
+  /* Model comparison: the full comparison button goes under the intro instead of over it */
+  .model-compare-link {
+    float: none !important;
+    display: block;
+    margin-top: 0.5rem;
+  }
+
+  /* Radar: the play bar spans the map width and the color legend sits above it */
+  [id$='_controls'] {
+    right: 10px;
+    bottom: 40px !important;
+  }
+
+  [id$='_controls'] input[type='range'] {
+    width: auto !important;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .leaflet-bottom.leaflet-right .info.legend {
+    margin-bottom: 96px;
+  }
+
+  .leaflet-bottom.leaflet-right .info.legend img {
+    max-width: 160px !important;
   }
 }
