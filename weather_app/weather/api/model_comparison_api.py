@@ -17,6 +17,53 @@ logger = logging.getLogger("weather")
 MODEL_CACHE_SECONDS = 10 * 60
 
 
+def parse_comparison_query(
+    request: Request,
+) -> tuple[float, float, list[str], int] | Response:
+    """Validate ``latitude``, ``longitude``, ``models`` and ``forecast_days``."""
+    lat_param = request.query_params.get("latitude")
+    lon_param = request.query_params.get("longitude")
+    models_param = request.query_params.get("models", "")
+    days_param = request.query_params.get("forecast_days", "7")
+
+    if not lat_param or not lon_param:
+        return Response(
+            {
+                "status": "error",
+                "error": "latitude and longitude parameters are required",
+            },
+            status=400,
+        )
+    if not models_param:
+        return Response(
+            {"status": "error", "error": "models parameter is required"}, status=400
+        )
+    try:
+        lat = float(lat_param)
+        lon = float(lon_param)
+        forecast_days = int(days_param)
+        models = [m.strip().upper() for m in models_param.split(",") if m.strip()]
+    except (ValueError, TypeError):
+        return Response(
+            {
+                "status": "error",
+                "error": "Invalid latitude, longitude, or forecast_days",
+            },
+            status=400,
+        )
+    if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
+        return Response(
+            {"status": "error", "error": "Invalid latitude or longitude range"},
+            status=400,
+        )
+    if not (1 <= forecast_days <= 16):
+        return Response(
+            {"status": "error", "error": "forecast_days must be between 1 and 16"},
+            status=400,
+        )
+    return lat, lon, models, forecast_days
+
+
 class ModelComparisonAPIView(APIView):
     """API view to fetch weather model data from Open-Meteo."""
 
@@ -73,6 +120,24 @@ class ModelComparisonAPIView(APIView):
         },
     }
 
+    @staticmethod
+    def request_params(
+        config: dict[str, Any], lat: float, lon: float, forecast_days: int
+    ) -> dict[str, Any]:
+        """The Open-Meteo query for one model."""
+        params: dict[str, Any] = {
+            "latitude": lat,
+            "longitude": lon,
+            "hourly": "temperature_2m,temperature_925hPa,temperature_850hPa,precipitation",
+            "temperature_unit": "fahrenheit",
+            "precipitation_unit": "mm",
+            "timezone": "auto",
+            "forecast_days": min(forecast_days, config["max_days"]),
+        }
+        if "models" in config:
+            params["models"] = config["models"]
+        return params
+
     def fetch_model_data(
         self,
         model_name: str,
@@ -98,20 +163,7 @@ class ModelComparisonAPIView(APIView):
                 "skipped": "Outside domain",
             }
 
-        # Build URL parameters
-        params = {
-            "latitude": lat,
-            "longitude": lon,
-            "hourly": "temperature_2m,temperature_925hPa,temperature_850hPa,precipitation",
-            "temperature_unit": "fahrenheit",
-            "precipitation_unit": "mm",
-            "timezone": "auto",
-            "forecast_days": min(forecast_days, config["max_days"]),
-        }
-
-        # Add models parameter if specified
-        if "models" in config:
-            params["models"] = config["models"]
+        params = self.request_params(config, lat, lon, forecast_days)
 
         # Add cache-busting headers to ensure latest data
         headers = {
@@ -192,53 +244,10 @@ class ModelComparisonAPIView(APIView):
 
     def get(self, request: Request) -> Response:
         """Handle GET request for model comparison data."""
-        # Get query parameters
-        lat_param = request.query_params.get("latitude")
-        lon_param = request.query_params.get("longitude")
-        models_param = request.query_params.get("models", "")
-        days_param = request.query_params.get("forecast_days", "7")
-
-        # Validate parameters
-        if not lat_param or not lon_param:
-            return Response(
-                {
-                    "status": "error",
-                    "error": "latitude and longitude parameters are required",
-                },
-                status=400,
-            )
-
-        if not models_param:
-            return Response(
-                {"status": "error", "error": "models parameter is required"}, status=400
-            )
-
-        try:
-            lat = float(lat_param)
-            lon = float(lon_param)
-            forecast_days = int(days_param)
-            models = [m.strip().upper() for m in models_param.split(",") if m.strip()]
-        except (ValueError, TypeError):
-            return Response(
-                {
-                    "status": "error",
-                    "error": "Invalid latitude, longitude, or forecast_days",
-                },
-                status=400,
-            )
-
-        # Validate ranges
-        if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
-            return Response(
-                {"status": "error", "error": "Invalid latitude or longitude range"},
-                status=400,
-            )
-
-        if not (1 <= forecast_days <= 16):
-            return Response(
-                {"status": "error", "error": "forecast_days must be between 1 and 16"},
-                status=400,
-            )
+        parsed = parse_comparison_query(request)
+        if isinstance(parsed, Response):
+            return parsed
+        lat, lon, models, forecast_days = parsed
 
         # Fetch all model data
         try:
@@ -293,3 +302,53 @@ class ModelComparisonAPIView(APIView):
             return Response(
                 {"status": "error", "error": "Failed to fetch model data"}, status=500
             )
+
+
+def _run_time(model_name: str) -> str | None:
+    try:
+        run = model_runs.latest_run(model_name)
+    except Exception as exc:  # a missing label must not cost the model's data
+        logger.warning(f"Run time lookup failed for {model_name}: {exc}")
+        return None
+    return run.isoformat() if run else None
+
+
+class ModelComparisonRequestAPIView(APIView):
+    """GET /api/model-comparison/request/?latitude=&longitude=&models=&forecast_days=
+
+    Returns each model's Open-Meteo URL, parameters and latest run time, so the
+    visitor's browser fetches the forecasts from its own address. Open-Meteo limits
+    free use by address, and the server's address is shared with other apps on the
+    host, so server-side fetches were often refused (HTTP 429).
+    """
+
+    permission_classes = []  # Public endpoint
+
+    def get(self, request: Request) -> Response:
+        parsed = parse_comparison_query(request)
+        if isinstance(parsed, Response):
+            return parsed
+        lat, lon, models, forecast_days = parsed
+        configs = ModelComparisonAPIView.MODEL_CONFIGS
+        known = [name for name in models if name in configs]
+        with ThreadPoolExecutor(max_workers=max(1, len(known))) as pool:
+            run_times = dict(zip(known, pool.map(_run_time, known), strict=True))
+
+        plans = []
+        for name in models:
+            config = configs.get(name)
+            if config is None:
+                plans.append({"name": name, "error": "Unknown model"})
+                continue
+            plans.append(
+                {
+                    "name": name,
+                    "url": config["url"],
+                    "params": ModelComparisonAPIView.request_params(
+                        config, lat, lon, forecast_days
+                    ),
+                    "run_time": run_times.get(name),
+                    "error": None,
+                }
+            )
+        return Response({"status": "success", "models": plans})

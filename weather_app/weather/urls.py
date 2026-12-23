@@ -8,8 +8,15 @@ from .api.climate_normals_api import ClimateNormalsAPIView
 from .api.forecast_verification_api import ForecastVerificationAPIView
 from .api.geocode_api import GeocodeAPIView
 from .api.hourly_forecast_api import HourlyForecastForLocationAPIView
-from .api.meteogram_api import MeteogramAPIView, MeteogramRunsAPIView
-from .api.model_comparison_api import ModelComparisonAPIView
+from .api.meteogram_api import (
+    MeteogramAPIView,
+    MeteogramRequestAPIView,
+    MeteogramRunsAPIView,
+)
+from .api.model_comparison_api import (
+    ModelComparisonAPIView,
+    ModelComparisonRequestAPIView,
+)
 from .api.model_spread_api import ModelSpreadAPIView
 from .api.place_panels_api import PlacePanelAPIView
 from .api.seasonal_outlook_api import SeasonalOutlookAPIView
@@ -38,6 +45,11 @@ urlpatterns = [
         name="model-comparison",
     ),
     path(
+        "api/model-comparison/request/",
+        ModelComparisonRequestAPIView.as_view(),
+        name="model-comparison-request",
+    ),
+    path(
         "api/forecast-verification/",
         ForecastVerificationAPIView.as_view(),
         name="forecast-verification",
@@ -45,6 +57,11 @@ urlpatterns = [
     path("api/place/<str:panel>/", PlacePanelAPIView.as_view(), name="place-panel"),
     path("api/meteogram/", MeteogramAPIView.as_view(), name="meteogram"),
     path("api/meteogram/runs/", MeteogramRunsAPIView.as_view(), name="meteogram-runs"),
+    path(
+        "api/meteogram/request/",
+        MeteogramRequestAPIView.as_view(),
+        name="meteogram-request",
+    ),
     path(
         "api/model-spread/",
         ModelSpreadAPIView.as_view(),

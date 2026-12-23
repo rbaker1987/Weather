@@ -1,4 +1,5 @@
 {% extends "weather/base.html" %}
+{% load static %}
 
 {% block title %}Weather Models - Ralph's Weather{% endblock %}
 
@@ -244,6 +245,7 @@
 {% block extra_js %}
 <!-- Model comparison scripts -->
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<script src="{% static 'weather/js/model_data.js' %}"></script>
 <script>
 let tempChart = null;
 let currentModelData = null;
@@ -320,9 +322,8 @@ async function loadModelData() {
     // Forget the last result: if this load fails, toggling a card must not redraw it.
     currentModelData = null;
     try {
-        // Fetch all model data from our API endpoint
-        const response = await fetch(`/api/model-comparison/?latitude=${lat}&longitude=${lon}&models=${models}&forecast_days=${forecastDays}`);
-        const result = await response.json();
+        // The browser fetches the forecasts from Open-Meteo itself (see model_data.js).
+        const result = await ModelData.loadComparison(lat, lon, models, forecastDays);
         if (!result || result.status !== 'success' || !result.models) {
             throw new Error('No model data returned');
         }
@@ -388,7 +389,7 @@ async function loadModelData() {
         // Store and display the data
         currentModelData = modelData;
         displayModelComparison(modelData);
-        loadModelSpread(lat, lon, models, forecastDays);
+        showModelSpread(ModelData.summarizeSpread(result.models));
         loadModelAccuracy(lat, lon, models);
     } catch (error) {
         console.error('Error loading model data:', error);
@@ -469,19 +470,14 @@ function spreadCell(summary, unit) {
     return cell;
 }
 
-async function loadModelSpread(lat, lon, models, forecastDays) {
+function showModelSpread(data) {
     const status = document.getElementById('modelSpreadStatus');
     const table = document.getElementById('modelSpreadTable');
     const body = document.getElementById('modelSpreadBody');
     if (!status || !table || !body) return;
-    status.textContent = 'Comparing models...';
     table.classList.add('d-none');
     body.replaceChildren();
     try {
-        const params = new URLSearchParams({ latitude: lat, longitude: lon, models, forecast_days: forecastDays });
-        const response = await fetch(`/api/model-spread/?${params}`);
-        const data = await response.json();
-        if (!response.ok || data.status !== 'success') throw new Error(data.error || 'failed');
         if (!data.days.length) {
             status.textContent = 'Not enough models returned data to compare.';
             return;

@@ -352,6 +352,35 @@ def get_meteogram(
     return result
 
 
+def plan_request(
+    model_name: object,
+    lat: float,
+    lon: float,
+    run_value: object = None,
+    *,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """The Open-Meteo request for one run, for the visitor's browser to send.
+
+    Open-Meteo limits free use by the address a request comes from, and the server's
+    address is shared with other apps on the host, so the page fetches the data itself
+    and shapes it the way ``shape`` does. Only the run lookup (a small metadata read)
+    happens here.
+    """
+    model = get_model(model_name)
+    run, latest = resolve_run(model, parse_run(run_value), now or datetime.now(UTC))
+    url, params = _request_params(model, run, latest, round(lat, 4), round(lon, 4))
+    return {
+        "model": model.name,
+        "model_id": model.model_id,
+        "run": _iso(run),
+        "latest": latest,
+        "forecast_hours": model.forecast_hours,
+        "url": url,
+        "params": params,
+    }
+
+
 def list_runs(model_name: object, *, now: datetime | None = None) -> dict[str, Any]:
     """Runs of the last 7 days, newest first; the newest may not be archived yet."""
     model = get_model(model_name)

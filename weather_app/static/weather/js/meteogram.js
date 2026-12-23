@@ -1,7 +1,8 @@
-// Model meteogram page. Loads one model run for the place from /api/meteogram/ and
-// draws it as stacked panels on one time axis, in the place's local time. Nothing is
-// fetched until the user presses Run, unless the URL already names a model (a shared
-// view); the URL is then updated so the view can be bookmarked or shared.
+// Model meteogram page. Loads one model run for the place (the browser fetches it
+// from Open-Meteo; see model_data.js) and draws it as stacked panels on one time
+// axis, in the place's local time. Nothing is fetched until the user presses Run,
+// unless the URL already names a model (a shared view); the URL is then updated so
+// the view can be bookmarked or shared.
 (function () {
   'use strict';
 
@@ -835,9 +836,12 @@
       model,
       run,
     });
-    return fetch(`${root.dataset.apiUrl}?${params}`)
-      .then((response) =>
-        response.ok ? response.json() : Promise.reject(new Error(response.status))
+    return window.ModelData.loadMeteogram(
+      Object.fromEntries(params),
+      root.dataset.requestUrl
+    )
+      .then((answer) =>
+        answer.status === 200 ? answer.body : Promise.reject(new Error(answer.status))
       )
       .then((body) => {
         if (body.status === 'success') {
@@ -1077,19 +1081,18 @@
       } run. A full run can take a few seconds.`
     );
     try {
-      const response = await fetch(`${root.dataset.apiUrl}?${params}`);
-      let body = {};
-      try {
-        body = await response.json();
-      } catch (err) {
-        body = {};
-      }
-      if (response.status === 429) {
+      // The browser fetches the run from Open-Meteo itself (see model_data.js).
+      const answer = await window.ModelData.loadMeteogram(
+        Object.fromEntries(params),
+        root.dataset.requestUrl
+      );
+      const body = answer.body || {};
+      if (answer.status === 429) {
         throw new Error('Too many requests. Wait a minute and try again.');
       }
-      if (!response.ok || body.status !== 'success') {
+      if (answer.status !== 200 || body.status !== 'success') {
         let message =
-          body.error || `The run could not be loaded (HTTP ${response.status}).`;
+          body.error || `The run could not be loaded (HTTP ${answer.status}).`;
         if (/does not cover/.test(message)) {
           message +=
             '. RRFS-NA covers North America; GFS, ICON, ECMWF and AIFS cover everywhere.';

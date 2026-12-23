@@ -130,8 +130,14 @@ curl "http://localhost:8000/api/geocode/?q=Austin,%20TX"
 # Get hourly forecast
 curl "http://localhost:8000/api/hourly_forecast/?lat=30.2672&lon=-97.7431&hours=24"
 
-# Compare weather models
+# Compare weather models (the server fetches the data)
 curl "http://localhost:8000/api/model-comparison/?latitude=30.2672&longitude=-97.7431&models=GFS,ICON,ECMWF&forecast_days=7"
+
+# What the models page asks Open-Meteo for: URLs, parameters and run times.
+# The pages fetch model data from the visitor's browser, because Open-Meteo limits
+# free use by address and the host's address is shared with other apps.
+curl "http://localhost:8000/api/model-comparison/request/?latitude=30.2672&longitude=-97.7431&models=GFS,ICON&forecast_days=7"
+curl "http://localhost:8000/api/meteogram/request/?latitude=30.2672&longitude=-97.7431&model=GFS"
 ```
 
 ### Management Commands
