@@ -31,6 +31,7 @@
 
 ### Fixed
 
+- Model data no longer fails with "HTTP 429" after the climate normals load: normals fetch only the weeks around the requested days, one short request per year (about 60 Open-Meteo calls by its counting) instead of the whole 1991-2020 record at once (about 780, more than the free per-minute limit). The app server now runs with four threads and a 120 s timeout, so one slow upstream call no longer holds up the rest of a page (the place page's current conditions and hourly forecast waited behind it) or gets the server process killed after 30 s. Those kills were timeouts, not out-of-memory: the app uses about 110 MB of its 512 MB.
 - The logo is drawn as outlines, so it is no longer clipped to "RALPH'S WEATHE" on systems without the Impact font.
 - `/api/hourly_forecast/` answers 404 with `"unsupported": true` for places outside NWS coverage instead of a 500.
 - `scripts/lint_all.sh` finds `diff-cover` on Windows: the venv folder it added to `PATH` starts with a drive letter (`C:/...`), whose colon split the entry, so the diff-coverage step always failed locally.

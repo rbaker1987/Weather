@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from weather.climate_normals import (
     PERIOD,
+    WINDOW_DAYS,
     ClimateNormalsError,
     fetch_daily_normals,
     normals_for_dates,
@@ -20,12 +21,12 @@ from weather.place_service import validate_coordinates
 logger = logging.getLogger("weather")
 
 DEFAULT_DAYS = 7
-MAX_DAYS = 16
+MAX_DAYS = WINDOW_DAYS
 SOURCE = "Open-Meteo Archive (ERA5 reanalysis)"
 
 
 class ClimateNormalsThrottle(AnonRateThrottle):
-    # Generous: results are cached, but a cold lookup is one large archive call and
+    # Generous: results are cached, but a cold lookup is 30 short archive calls and
     # the models page asks for normals each time the place changes.
     scope = "climate_normals"  # its own bucket, separate from the analysis limit
     rate = "120/hour"
@@ -59,8 +60,9 @@ class ClimateNormalsAPIView(APIView):
                 {"error": f"days must be between 1 and {MAX_DAYS}"}, status=400
             )
 
+        today = date.today()
         try:
-            normals = fetch_daily_normals(latitude, longitude)
+            normals = fetch_daily_normals(latitude, longitude, today)
         except ClimateNormalsError as exc:
             logger.warning("Climate normals unavailable: %s", exc)
             return Response(
@@ -68,7 +70,7 @@ class ClimateNormalsAPIView(APIView):
                 status=502,
             )
 
-        daily = normals_for_dates(normals, date.today(), days)
+        daily = normals_for_dates(normals, today, days)
         highs = [d["high"] for d in daily if d["high"] is not None]
         lows = [d["low"] for d in daily if d["low"] is not None]
         return Response(
