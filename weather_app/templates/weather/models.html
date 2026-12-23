@@ -82,7 +82,7 @@
 </div>
 
 <div class="row mb-4" id="modelCardsRow">
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
         <div class="model-card" id="model-gfs" data-model="GFS" onclick="cardClick(event)">
             <h6>
                 <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="GFS" onchange="onModelSelectionChange()" checked>
@@ -90,7 +90,7 @@
             </h6>
         </div>
     </div>
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
         <div class="model-card" id="model-icon" data-model="ICON" onclick="cardClick(event)">
             <h6>
                 <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="ICON" onchange="onModelSelectionChange()" checked>
@@ -98,7 +98,7 @@
             </h6>
         </div>
     </div>
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
         <div class="model-card" id="model-ecmwf" data-model="ECMWF" onclick="cardClick(event)">
             <h6>
                 <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="ECMWF" onchange="onModelSelectionChange()" checked>
@@ -106,7 +106,7 @@
             </h6>
         </div>
     </div>
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
         <div class="model-card" id="model-aifs" data-model="AIFS" onclick="cardClick(event)">
             <h6>
                 <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="AIFS" onchange="onModelSelectionChange()">
@@ -114,7 +114,7 @@
             </h6>
         </div>
     </div>
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
         <div class="model-card" id="model-gem" data-model="GEM" onclick="cardClick(event)">
             <h6>
                 <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="GEM" onchange="onModelSelectionChange()" checked>
@@ -122,7 +122,7 @@
             </h6>
         </div>
     </div>
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
         <div class="model-card" id="model-hrrr" data-model="HRRR" onclick="cardClick(event)">
             <h6>
                 <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="HRRR" onchange="onModelSelectionChange()">
@@ -130,7 +130,7 @@
             </h6>
         </div>
     </div>
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
         <div class="model-card" id="model-rrfs" data-model="RRFS" onclick="cardClick(event)">
             <h6>
                 <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="RRFS" onchange="onModelSelectionChange()">
@@ -138,7 +138,7 @@
             </h6>
         </div>
     </div>
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
         <div class="model-card" id="model-rrfs-na" data-model="RRFS-NA" onclick="cardClick(event)">
             <h6>
                 <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="RRFS-NA" onchange="onModelSelectionChange()">
@@ -146,7 +146,7 @@
             </h6>
         </div>
     </div>
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
         <div class="model-card" id="model-gem-regional" data-model="RGEM" onclick="cardClick(event)">
             <h6>
                 <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="RGEM" onchange="onModelSelectionChange()">
@@ -154,7 +154,7 @@
             </h6>
         </div>
     </div>
-    <div class="col-12 col-sm-6 col-lg-3">
+    <div class="col-6 col-lg-3">
         <div class="model-card" id="model-nbm" data-model="NBM" onclick="cardClick(event)">
             <h6>
                 <input type="checkbox" class="form-check-input me-2 model-select-checkbox" data-model="NBM" onchange="onModelSelectionChange()">
@@ -771,6 +771,8 @@ function refreshChartWithClimateNormals(modelData, avgHighTemp, avgLowTemp) {
         options: {
             responsive: true,
             maintainAspectRatio: true,
+            // A phone-width chart at the desktop ratio is only about 80px tall.
+            aspectRatio: window.matchMedia('(max-width: 575.98px)').matches ? 0.75 : 3.75,
             spanGaps: true,
             interaction: { mode: 'index', intersect: false },
             plugins: {
