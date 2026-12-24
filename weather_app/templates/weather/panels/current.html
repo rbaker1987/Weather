@@ -9,9 +9,10 @@
           onclick="exportSectionAsImage('currentConditionsSection')"
           class="btn btn-sm text-white"
           title="Export as JPG"
+          aria-label="Export current conditions as JPG"
           style="background: transparent; border: none"
         >
-          <i class="fas fa-download"></i>
+          <i class="fas fa-download" aria-hidden="true"></i>
         </button>
       </div>
       <div class="card-body" id="currentConditionsSection">
@@ -19,11 +20,11 @@
           <div class="card-body p-4">
             <div class="row align-items-center">
               <div class="col-md-6">
-                <h1 class="display-2 mb-3">{{ location.current_temp }}°F</h1>
+                <p class="h1 display-2 mb-3">{{ location.current_temp }}°F</p>
                 {% if location.current_temp|should_show_feels_like:location.current_apparent_temp %}
-                <h5 class="mb-3" style="opacity: 0.9">
+                <p class="h5 mb-3" style="opacity: 0.9">
                   <i class="fas fa-temperature-high"></i> Feels like {{ location.current_apparent_temp }}°F
-                </h5>
+                </p>
                 {% endif %}
                 <h3 class="mb-4">{{ location.current_conditions }}</h3>
                 <div class="d-flex flex-wrap gap-3">

@@ -186,11 +186,12 @@
         </div>
         <button
           onclick="exportSectionAsImage('next24HoursBody')"
+          aria-label="Export NWS Hourly as JPG"
           class="btn btn-sm text-white"
           title="Export as JPG"
           style="background: transparent; border: none"
         >
-          <i class="fas fa-download"></i>
+          <i class="fas fa-download" aria-hidden="true"></i>
         </button>
       </div>
       <div class="card-body" id="next24HoursBody">
@@ -236,11 +237,12 @@
         <div class="btn-group">
           <button
             onclick="exportSectionAsImage('radarMap')"
+            aria-label="Export radar as JPG"
             class="btn btn-sm text-white"
             title="Export as JPG"
             style="background: transparent; border: none"
           >
-            <i class="fas fa-download"></i>
+            <i class="fas fa-download" aria-hidden="true"></i>
           </button>
         </div>
       </div>
@@ -303,7 +305,7 @@
       <div class="card-body">
         <div class="row">
           <div class="col-md-6">
-            <h5>Address & Coordinates</h5>
+            <h3 class="h5">Address & Coordinates</h3>
             {% if location.zip_code %}
             <p class="mb-2" style="font-size: 1.1rem">
               <strong>ZIP Code:</strong> {{ location.zip_code }}
@@ -318,7 +320,7 @@
             {% endif %}
           </div>
           <div class="col-md-6">
-            <h5>Weather Service Info</h5>
+            <h3 class="h5">Weather Service Info</h3>
             <p class="mb-2" style="font-size: 1.1rem">
               <strong>NWS Office:</strong> <span id="nwsOffice" class="text-muted">...</span>
             </p>
@@ -334,7 +336,7 @@
     <!-- Current Status -->
     <div class="card weather-card">
       <div class="card-header">
-        <h6 class="mb-0"><i class="fas fa-thermometer-half"></i> Status</h6>
+        <h2 class="h6 mb-0"><i class="fas fa-thermometer-half"></i> Status</h2>
       </div>
       <div class="card-body text-center">
         <span id="placeStatus" class="badge bg-secondary mb-2" style="font-size: 1.1rem">
@@ -407,7 +409,7 @@
         <div class="climate-results-columns">
           <div id="climateAnalysisHighlights" class="row g-2 mb-3 d-none"></div>
           <div id="climateEventPanel" class="climate-event-summary d-none">
-          <h6 class="climate-subsection-title">Unusual weather relationships</h6>
+          <h3 class="h6 climate-subsection-title">Unusual weather relationships</h3>
           <p class="text-muted small mb-2">Climate indexes most associated with warm, cool, dry, and wet weeks for the selected calendar day.</p>
           <div id="climateEventHighlights" class="climate-event-grid"></div>
           </div>
@@ -438,7 +440,7 @@
           </table>
         </div>
         <div id="climateAnalogPanel" class="mt-3 d-none">
-          <h6 class="climate-subsection-title">Closest analog years</h6>
+          <h3 class="h6 climate-subsection-title">Closest analog years</h3>
           <p id="climateAnalogSummary" class="text-muted small mb-2"></p>
           <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">
@@ -450,7 +452,7 @@
           </div>
         </div>
         <div id="climateCompositePanel" class="mt-3 d-none">
-          <h6 class="climate-subsection-title">Weather by index phase</h6>
+          <h3 class="h6 climate-subsection-title">Weather by index phase</h3>
           <p id="climateCompositeSummary" class="text-muted small mb-2"></p>
           <div class="row g-3">
             <div class="col-md-6">
@@ -485,7 +487,7 @@
   <div class="col-12">
     <div class="card weather-card">
       <div class="card-header">
-        <h5 class="mb-0"><i class="fas fa-seedling"></i> Seasonal analog outlook</h5>
+        <h2 class="h5 mb-0"><i class="fas fa-seedling"></i> Seasonal analog outlook</h2>
       </div>
       <div class="card-body">
         <div class="alert alert-warning py-2 small" role="note">
