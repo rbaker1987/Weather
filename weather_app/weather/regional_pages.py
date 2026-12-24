@@ -158,7 +158,7 @@ def east_texas_context(data: dict[str, Any]) -> dict[str, Any]:
         "theme": "et",
         "page_title": "East Texas Weather",
         "brand": "Ralph's Weather",
-        "area": "Tyler · Smith County area",
+        "area": "East Texas",
         "date_label": data["date_label"],
         "issued": data["issued"],
         "chips": _chips(data["chips"]),

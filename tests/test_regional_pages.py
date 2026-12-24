@@ -110,6 +110,7 @@ def test_east_texas_context_from_the_real_report():
     context = rp.east_texas_context(FIXTURE["east_texas"])
 
     assert context["theme"] == "et"
+    assert context["area"] == "East Texas"
     assert [r["style"] for r in context["readings"]] == ["hi", "lo"]
     assert context["readings"][0]["value"] == "73°"
     assert len(context["slots"]) == 6
