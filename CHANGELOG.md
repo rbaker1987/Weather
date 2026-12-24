@@ -4,6 +4,7 @@
 
 ### Added
 
+- Screen readers get a tidy outline of each page (roadmap U6, first part): the place page has one h1 (the place name) instead of two, its card titles are h2 instead of h5, the subsections under them are h3, and the models page gets an h1 (hidden, since the page already shows its controls first) with its three sections as h2, and the home page's cards are h2 too. Headings keep their old sizes, so nothing looks different. The current temperature is no longer a heading. Each "Export as JPG" button now says what it exports (for example "Export radar map as JPG").
 - Weather alerts explain themselves: what the level (warning, watch or advisory) means, the NWS "what to do" instructions, and the full alert text behind a "Full alert text" toggle.
 - Roadmap plans Track U, usability fixes from a UI/UX review for weather novices and hobbyists.
 - Roadmap plans Track N (model comparison as a mode on the meteogram page, replacing the models page chart) and Track P (GEFS and ECMWF ensemble plumes), and records that the app stays non-commercial.

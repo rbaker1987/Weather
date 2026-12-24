@@ -324,6 +324,8 @@ week table). Model comparison charts are left to Track N, which replaces them.
   without a label, the forecast uses the place's. The per-section download icons have no label.
   Also: the "Location Information" card (NWS office, grid) and the footer's Admin link are developer
   detail; move them behind a "Data sources" disclosure.
+  Built: one h1 per page, card titles as h2 sized as before, and labelled export buttons. Still
+  to do: card contrast, one time zone and the "Data sources" disclosure.
 
 ## Before going public
 

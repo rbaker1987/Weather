@@ -1,4 +1,4 @@
-{# Reusable section header for card headers. Expects: icon, title, optional: title_class #}
-<h5 class="mb-0 {% if title_class %}{{ title_class }}{% endif %}">
+{# Reusable section header for card headers: an h2 sized like an h5. Expects: icon, title, optional: title_class #}
+<h2 class="h5 mb-0 {% if title_class %}{{ title_class }}{% endif %}">
     <i class="fas fa-{{ icon }}{% if icon_class %} {{ icon_class }}{% endif %}"></i> {{ title }}
-</h5>
+</h2>

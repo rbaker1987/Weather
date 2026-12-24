@@ -1,5 +1,6 @@
 """Tests for stateless place lookup: service, place page and geocode search."""
 
+import re
 from unittest.mock import Mock, patch
 
 import pytest
@@ -507,3 +508,46 @@ class TestTempLocationShell:
         assert response.status_code == 200
         assert response.context["is_temp_location"] is True
         assert "/panel/forecast/" in response.content.decode()
+
+
+@pytest.mark.django_db
+class TestHeadingLevels:
+    """Roadmap U6: one h1 per page and card titles as h2, so a screen reader's heading list reads in order."""
+
+    def test_place_page_has_one_h1_and_its_cards_are_h2(self, client):
+        html = client.get(
+            "/weather/35.2226,-97.4395/", {"name": "Norman, OK"}
+        ).content.decode()
+
+        assert html.count("<h1") == 1
+        assert "<h5" not in html.replace('<h5 class="modal-title"', "")
+        for title in (
+            "NWS Hourly",
+            "Weather Model Comparison",
+            "Historical Climate Analysis",
+        ):
+            assert re.search(
+                r'<h2 class="h5 mb-0\s*">\s*<i [^>]*></i> ' + title, html
+            ), title
+
+    def test_current_conditions_panel_has_no_h1(self, client):
+        with patch("requests.get", side_effect=_nws_get):
+            html = client.get(
+                reverse(
+                    "weather:place-fragment",
+                    kwargs={"coords": "35.2226,-97.4395", "panel": "current"},
+                )
+            ).content.decode()
+
+        assert "Current Conditions" in html
+        assert "<h1" not in html
+        assert 'aria-label="Export current conditions as JPG"' in html
+
+    def test_models_page_has_an_h1(self, client):
+        html = client.get("/models/").content.decode()
+
+        assert html.count("<h1") == 1
+        assert (
+            '<h2 class="h4 mb-1"><i class="fas fa-balance-scale"></i> Model Agreement</h2>'
+            in html
+        )

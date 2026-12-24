@@ -44,6 +44,7 @@
 {% endblock %}
 
 {% block content %}
+<h1 class="visually-hidden">Compare weather models</h1>
 {% include "weather/components/place_search.html" with place_template="/models/?latitude={lat}&longitude={lon}&name={name}" %}
 <!-- Controls: Location, Forecast Range, Temperature Level -->
 <div class="row g-3 align-items-end mb-4">
@@ -171,7 +172,7 @@
 <div id="modelResults" style="display: none;">
     <!-- Model agreement: min / median / max across models for each day -->
     <div class="chart-container mb-3" id="modelSpreadPanel">
-        <h4 class="mb-1"><i class="fas fa-balance-scale"></i> Model Agreement</h4>
+        <h2 class="h4 mb-1"><i class="fas fa-balance-scale"></i> Model Agreement</h2>
         <p class="text-muted small mb-3">Spread between the lowest and highest model for each day. Wide spreads mean the models disagree and confidence is lower.</p>
         <div id="modelSpreadStatus" class="text-muted small"></div>
         <div class="table-responsive">
@@ -186,7 +187,7 @@
 
     <!-- Recent accuracy: past forecasts scored against the nearest station -->
     <div class="chart-container mb-3" id="modelAccuracyPanel">
-        <h4 class="mb-1"><i class="fas fa-bullseye"></i> Recent Accuracy</h4>
+        <h2 class="h4 mb-1"><i class="fas fa-bullseye"></i> Recent Accuracy</h2>
         <p class="text-muted small mb-3">Average miss (&deg;F) of each model's past day-1 and day-3 forecasts for the high and low, over the last week, compared with the nearest weather station. Lower is better; the best model in each column is highlighted.</p>
         <div id="modelAccuracyStatus" class="text-muted small"></div>
         <div class="table-responsive">
@@ -202,7 +203,7 @@
 
     <!-- Temperature and Precipitation Comparison Chart -->
     <div class="chart-container">
-        <h4 class="mb-3" id="chartTitle"><i class="fas fa-temperature-high"></i> Model Comparison — Temperature & Precipitation</h4>
+        <h2 class="h4 mb-3" id="chartTitle"><i class="fas fa-temperature-high"></i> Model Comparison — Temperature & Precipitation</h2>
         <canvas id="tempChart" height="80"></canvas>
     </div>
 
@@ -238,7 +239,7 @@
 <!-- Placeholder Message -->
 <div id="placeholderMessage" class="text-center p-5">
     <i class="fas fa-cloud-sun-rain fa-5x text-muted mb-3"></i>
-    <h4 class="text-muted">Select a location to compare weather models</h4>
+    <p class="h4 text-muted">Select a location to compare weather models</p>
     <p class="text-muted">Search for a place above, use your location, or pick a point on the map to see forecasts from multiple weather prediction models.</p>
 </div>
 {% endblock %}
